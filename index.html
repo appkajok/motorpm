@@ -155,7 +155,7 @@ a{color:var(--acc2)}
 <script>
 const API_KEY = 'pm_gas_url';
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxcHeDUxF9L2AARiO0q3ZOTUByGQRaGcxJXE51o4ENfG44LDDsAeDoW2c817i5Z6d0Y/exec'; // ใส่ Web App URL (/exec) ตรงนี้ได้ถ้าต้องการให้เปิดแล้วเชื่อมอัตโนมัติทุกเครื่อง
-const getApi = () => localStorage.getItem(API_KEY) || DEFAULT_API_URL;
+const getApi = () => DEFAULT_API_URL || localStorage.getItem(API_KEY) || '';
 const setApi = u => localStorage.setItem(API_KEY, u.trim());
 
 async function api(action, args = []) {
@@ -170,7 +170,7 @@ async function api(action, args = []) {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, args })
+    body: JSON.stringify({ action, args, user: localStorage.getItem('pm_user') || '' })
   });
   const j = await res.json();
   if (!j.ok) throw new Error(j.error || 'เรียก API ไม่สำเร็จ');
@@ -371,7 +371,7 @@ async function load() {
 async function init() {
   qbar();
   if (!getApi()) { draw(); return; }
-  try { await load(); flush(); }
+  try { await load(); flush(); ensureUser(); }
   catch (x) { loaded = 1; err = 'โหลดข้อมูลไม่สำเร็จ: ' + (x.message || x); draw(); }
 }
 
@@ -595,7 +595,8 @@ function woForm() {
   ${fi('dev', 'เครื่องมือวัด (เช่น Insulation Tester: Fluke 1507 S/N ...)', 'area')}${fi('rm.a', 'Remarks / Comment (หลังซ่อม)', 'area')}</div>
   <div class="card"><h3>ผู้ลงนาม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${[['t','Tested by'],['i','Inspected by'],['p','Approved by']].map(([k, l]) => fi('sg.' + k, l) + fi('sg.' + k + 'd', l + ' วันที่', 'date')).join('')}</div></div>
   ${photoCard()}
-  <div class="row"><button class="btn p" id="wsave">บันทึกใบงาน</button><button class="btn" data-wp="${e(W.id)}">ดูตัวอย่าง / พิมพ์</button></div>`;
+  <div class="row"><button class="btn p" id="wsave">บันทึกใบงานลง Google Sheet</button></div>
+  <div class="card noprint"><h3>พิมพ์เอกสาร</h3><p class="mute" style="margin:0 0 8px">ปุ่มนี้ใช้ดูตัวอย่างและพิมพ์ หรือส่งออกเป็น PDF เท่านั้น ไม่ได้บันทึกข้อมูล</p><button class="btn" data-wp="${e(W.id)}">ดูตัวอย่าง / พิมพ์ / PDF</button></div>`;
 }
 function collect() {
   const d = { ...W.d };
@@ -629,9 +630,19 @@ function woPrint() {
   const pts = T(tr([th('No'), th('รายการ'), th('จำนวน'), th('Part No.'), th('ราคา/หน่วย')]) + (d.parts || '').split('\n').filter(l => l.trim()).map((l, i) => tr([td(i + 1), ...l.split('|').map(c => td(e(c.trim())))])).join(''));
   const sg = T(tr([['t','Tested by'],['i','Inspected by'],['p','Approved by']].map(([k, l]) => td(`${l}<br><br><b>${V('sg.' + k)}</b><br>Date ${fd(d['sg.' + k + 'd'])}`))));
   const n = +d.pc || 0, pf = Array.from({ length: n }, (_, i) => i).filter(i => PH[w.k + '|wo:' + w.id + ':' + i]).map(i => `<figure><img data-photo="${e(PH[w.k + '|wo:' + w.id + ':' + i].id)}" style="width:100%" alt=""><figcaption>${e(d['cap.' + i] || '')}</figcaption></figure>`).join('');
-  return `<div class="row noprint"><button class="btn" data-back>‹ กลับ</button><button class="btn p" id="doprint">พิมพ์ / บันทึกเป็น PDF</button></div>
+  return `<div class="row noprint"><button class="btn" data-back>‹ กลับ</button><button class="btn p" id="doprint">พิมพ์ / PDF</button></div>${dirtyNote(w)}
   <div class="pv"><div class="pb">${hd(1)}<b>EQUIPMENT NAMEPLATE DESCRIPTION</b>${npT}<b>1. OPERATION TEST (BEFORE)</b>${op('b')}<b>2. ELECTRICAL MEASURING AND TEST</b><div class="g2">${ir('b')}${wr('b')}</div><b>3. INSPECTION</b>${insT}<b>Remarks:</b><p>${V('rm.b')}</p>${sg}<small>ISO FM01/E45S001</small></div>
   <div>${hd(2)}<b>4. ELECTRICAL MEASURING AND TEST (AFTER)</b><div class="g2">${ir('a')}${wr('a')}</div><b>5. OPERATION TEST (AFTER)</b>${op('a')}<b>Measuring device:</b><p>${V('dev')}</p><b>Replacement and Repair Relevant Data</b>${rpT}<b>SPARE PART</b>${pts}<b>Remarks / Comment:</b><p>${V('rm.a')}</p><div class="pf">${pf}</div>${sg}<small>ISO FM01/E45S001</small></div></div>`;
+}
+function dirtyNote(w) {
+  const o = WOS.find(x => x.id === w.id);
+  const dirty = !o || JSON.stringify(o.d) !== JSON.stringify(w.d) || o.ty !== w.ty || o.st !== w.st;
+  return dirty ? '<div class="msg noprint">ข้อมูลในหน้านี้ยังไม่ได้บันทึกลง Google Sheet (พิมพ์ได้ แต่ถ้าปิดหน้านี้ข้อมูลที่แก้จะหาย) กลับไปกด "บันทึกใบงาน" ก่อน</div>' : '';
+}
+async function ensureUser() {
+  if (localStorage.getItem('pm_user')) return;
+  const u = await dlg('ชื่อผู้บันทึก', '<p class="mute" style="margin:0 0 6px">ใช้บันทึกว่าใครเป็นคนกรอกหรือแก้ไขข้อมูล (กรอกเองและไม่ได้ผ่านการยืนยันตัวตน)</p><label>ชื่อ–นามสกุล<input id="un"></label>', { ok: 'บันทึกชื่อ', cancel: 0, get: d => d.querySelector('#un').value.trim() });
+  if (u) localStorage.setItem('pm_user', u);
 }
 document.addEventListener('click', async ev => {
   const wb = ev.target.closest('[data-wo]');
