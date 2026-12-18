@@ -231,7 +231,19 @@ function draw() {
   loadPhotos();
 }
 
+function zoom(src, alt) {
+  const d = document.createElement('div');
+  d.className = 'ov';
+  d.style.background = 'rgba(0,0,0,.88)';
+  d.style.cursor = 'zoom-out';
+  d.innerHTML = `<img src="${src}" alt="${e(alt)}" style="max-width:100%;max-height:92vh;object-fit:contain;border-radius:8px"><button class="btn" type="button" style="position:fixed;top:12px;right:12px;width:auto">✕ ปิด</button>`;
+  d.addEventListener('click', () => d.remove());
+  document.body.appendChild(d);
+}
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') document.querySelectorAll('.ov img').forEach(i => i.closest('.ov').remove()); });
 document.addEventListener('click', async ev => {
+  const zi = ev.target.closest('img[data-photo]');
+  if (zi && zi.src.startsWith('data:')) { zoom(zi.src, zi.alt); return; }
   if (ev.target.closest('#saveApi')) {
     const u = $('#apiUrl').value.trim();
     if (!u) return dlg('ข้อมูลไม่ครบ', 'กรุณาวาง URL ของ Web App', { cancel: 0 });
@@ -418,9 +430,9 @@ const gps = () => new Promise(ok => {
   navigator.geolocation.getCurrentPosition(p => ok([+p.coords.latitude.toFixed(6), +p.coords.longitude.toFixed(6)]), () => ok(null), { timeout: 8000, enableHighAccuracy: true });
 });
 function ph(m) {
-  return `<h2>รูปภาพ</h2><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${[['nameplate', 'Nameplate'], ['motor', 'ตัวมอเตอร์']].map(([t, l]) => {
+  return `<h2>รูปภาพ</h2><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${[['nameplate', 'Nameplate'], ['motor', 'ตัวมอเตอร์']].map(([t, l]) => {
     const p = PH[m.k + '|' + t];
-    return `<div class="card"><h3>${l}</h3>${p ? `<img data-photo="${e(p.id)}" alt="${l}" style="width:100%;border-radius:10px;min-height:80px;background:var(--line)">` : '<p class="mute">ยังไม่มีรูป</p>'}${p && p.lat != null ? `<p class="mute">พิกัด ${p.lat}, ${p.lng} · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">เปิดแผนที่</a></p>` : ''}<div class="row" style="margin:8px 0 0"><button class="btn p" type="button" onclick="openCam('${e(m.k)}','${t}')">${p ? 'เปิดกล้องถ่ายใหม่' : 'เปิดกล้องถ่ายรูป'}</button></div></div>`;
+    return `<div class="card"><h3>${l}</h3>${p ? `<img data-photo="${e(p.id)}" alt="${l}" title="กดเพื่อขยาย" style="width:100%;max-width:240px;height:150px;object-fit:cover;display:block;border-radius:10px;cursor:zoom-in;background:var(--line)">` : '<p class="mute">ยังไม่มีรูป</p>'}${p && p.lat != null ? `<p class="mute">พิกัด ${p.lat}, ${p.lng} · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">เปิดแผนที่</a></p>` : ''}<div class="row" style="margin:8px 0 0"><button class="btn p" type="button" onclick="openCam('${e(m.k)}','${t}')">${p ? 'เปิดกล้องถ่ายใหม่' : 'เปิดกล้องถ่ายรูป'}</button></div></div>`;
   }).join('')}</div>`;
 }
 function loadPhotos() {
