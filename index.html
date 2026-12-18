@@ -149,7 +149,7 @@ a{color:var(--acc2)}
 <main id="app"><p class="mute">กำลังโหลดข้อมูล…</p></main>
 <script>
 const API_KEY = 'pm_gas_url';
-const DEFAULT_API_URL = ''; // ใส่ Web App URL (/exec) ตรงนี้ได้ถ้าต้องการให้เปิดแล้วเชื่อมอัตโนมัติทุกเครื่อง
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxcHeDUxF9L2AARiO0q3ZOTUByGQRaGcxJXE51o4ENfG44LDDsAeDoW2c817i5Z6d0Y/exec'; // ใส่ Web App URL (/exec) ตรงนี้ได้ถ้าต้องการให้เปิดแล้วเชื่อมอัตโนมัติทุกเครื่อง
 const getApi = () => localStorage.getItem(API_KEY) || DEFAULT_API_URL;
 const setApi = u => localStorage.setItem(API_KEY, u.trim());
 
