@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>PM Motor 1E</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#edf7f6;
+  --card:#ffffff;
+  --ink:#0f292e;
+  --mute:#526e75;
+  --line:#cfe4e6;
+  --acc:#0d9488;
+  --acc2:#0284c7;
+  --acc-soft:#e3f5f4;
+  --warn:#d97706;
+  --bad:#dc2626;
+  --ok:#059669;
+  --shadow:0 4px 16px -4px rgba(13,148,136,.12), 0 1px 3px rgba(15,41,46,.05);
+  --shadow-lg:0 12px 32px -8px rgba(2,132,199,.18);
+  --radius:14px;
+  --radius-sm:10px;
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme=light]){
+    --bg:#0b171b;
+    --card:#12242b;
+    --ink:#e6f4f5;
+    --mute:#8fb0b8;
+    --line:#1f3b44;
+    --acc:#2dd4bf;
+    --acc2:#38bdf8;
+    --acc-soft:#15363b;
+    --warn:#f59e0b;
+    --bad:#f87171;
+    --ok:#34d399;
+    --shadow:0 6px 20px -6px rgba(0,0,0,.45);
+    --shadow-lg:0 14px 36px -8px rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100vh}
+body{
+  background:linear-gradient(135deg,#eaf7f4 0%,#e9f3fc 100%);
+  background-attachment:fixed;
+  color:var(--ink);
+  font:15px/1.55 'IBM Plex Sans Thai',system-ui,-apple-system,sans-serif;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));
+}
+@media(prefers-color-scheme:dark){
+  body{background:linear-gradient(135deg,#091718 0%,#0b1624 100%);background-attachment:fixed}
+}
+nav{
+  display:flex;align-items:center;gap:6px;padding:12px 20px;
+  background:color-mix(in srgb,var(--card) 92%,transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line);
+  position:sticky;top:0;z-index:20;box-shadow:var(--shadow);
+}
+nav b{
+  margin-right:auto;font-size:18px;font-weight:700;white-space:nowrap;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+nav a{
+  padding:8px 14px;border-radius:999px;color:var(--mute);text-decoration:none;
+  cursor:pointer;font-weight:500;font-size:14px;white-space:nowrap;transition:all .16s ease;
+}
+nav a:hover{background:var(--acc-soft);color:var(--acc)}
+nav a.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 4px 12px rgba(13,148,136,.25)}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:42px;padding:8px 16px;border-radius:var(--radius-sm);
+  color:var(--ink);text-decoration:none;cursor:pointer;border:1px solid var(--line);
+  background:var(--card);font:inherit;font-weight:500;white-space:nowrap;transition:all .16s ease;
+}
+.btn:hover{border-color:var(--acc);color:var(--acc)}
+.btn.p{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border:none;box-shadow:0 4px 12px rgba(2,132,199,.22)}
+.btn.p:hover{filter:brightness(1.06);color:#fff}
+main,#qb{max-width:1240px;margin:0 auto;padding:18px}
+#qb{padding-bottom:0}
+h2{font-size:19px;font-weight:600;margin:22px 0 10px}
+h3{font-size:15px;font-weight:600;margin:0 0 10px;color:var(--acc)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
+.kpi div{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);border-top:4px solid var(--acc)}
+.kpi div:nth-child(2){border-top-color:var(--acc2)}
+.kpi div:nth-child(3){border-top-color:var(--warn)}
+.kpi div:nth-child(4){border-top-color:var(--bad)}
+.kpi b{display:block;font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi span{color:var(--mute);font-size:13px}
+.w{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+th{color:var(--mute);font-weight:600;font-size:13px;background:var(--acc-soft)}
+tr[data-go]{cursor:pointer}
+tr[data-go]:hover{background:var(--acc-soft)}
+.chip{display:inline-flex;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#fff;background:var(--ok)}
+.chip.l1{background:var(--warn)}.chip.l2{background:var(--bad)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+label{display:block;font-size:13px;color:var(--mute);font-weight:500}
+input,select,textarea{
+  width:100%;min-height:42px;margin-top:4px;padding:9px 12px;
+  border:1px solid var(--line);border-radius:var(--radius-sm);
+  background:var(--bg);color:var(--ink);font:inherit;
+}
+textarea{min-height:76px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc2);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc2) 20%,transparent);background:var(--card)}
+input[type=checkbox]{width:18px;height:18px;min-height:auto;margin:0;accent-color:var(--acc);cursor:pointer}
+.ck{display:flex;gap:8px;align-items:center;color:var(--ink);cursor:pointer;padding:6px 0;font-weight:400}
+.bar{height:10px;border-radius:999px;background:var(--acc-soft);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.row>*{flex:1;min-width:150px}
+.msg{padding:12px 16px;border-radius:var(--radius-sm);border-left:4px solid var(--warn);background:var(--card);margin-bottom:12px;box-shadow:var(--shadow);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+svg text{fill:var(--mute);font-size:9px}
+.mute{color:var(--mute)}
+a{color:var(--acc2)}
+.ov{position:fixed;inset:0;background:rgba(11,23,27,.6);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+.dl{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:500px;width:100%;max-height:90vh;overflow:auto;box-shadow:var(--shadow-lg)}
+.dl h3{font-size:18px;color:var(--ink);margin-bottom:8px}
+.dl label{margin-top:10px}
+@media(max-width:960px){.kpi{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+  nav{position:fixed;top:auto;bottom:0;left:0;right:0;border-bottom:none;border-top:1px solid var(--line);justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
+  nav b{display:none}
+  nav a{flex:1;text-align:center;padding:8px 2px;font-size:11.5px;border-radius:10px}
+  main,#qb{padding:12px}
+  .row>*{min-width:100%}.row .btn{width:100%}.g{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<nav>
+  <b>PM Motor 1E</b>
+  <a data-go="dash" data-r="dash">ภาพรวม</a>
+  <a data-go="list" data-r="list">แผน PM</a>
+  <a data-go="reg" data-r="reg">ทะเบียนมอเตอร์</a>
+  <a data-go="new" data-r="new">บันทึก PM</a>
+  <a data-go="cfg" data-r="cfg">ตั้งค่า API</a>
+</nav>
+<div id="qb"></div>
+<main id="app"><p class="mute">กำลังโหลดข้อมูล…</p></main>
+<script>
+const API_KEY = 'pm_gas_url';
+const DEFAULT_API_URL = ''; // ใส่ Web App URL (/exec) ตรงนี้ได้ถ้าต้องการให้เปิดแล้วเชื่อมอัตโนมัติทุกเครื่อง
+const getApi = () => localStorage.getItem(API_KEY) || DEFAULT_API_URL;
+const setApi = u => localStorage.setItem(API_KEY, u.trim());
+
+async function api(action, args = []) {
+  const url = getApi();
+  if (!url) throw new Error('ยังไม่ได้ตั้งค่า URL ของ Google Apps Script Web App');
+  if (action === 'getData') {
+    const res = await fetch(`${url}?action=getData`, { method: 'GET' });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'โหลดข้อมูลไม่สำเร็จ');
+    return j.data;
+  }
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, args })
+  });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || 'เรียก API ไม่สำเร็จ');
+  return j.data;
+}
+
+const T = { vib:[4.5,7.1], bear:[80,90], wind:[120,130], ir:[70,90], load:[100,115] };
+const CK = ['Bolt-Stud','Frame','Conduit','Cooling Fan','Fin','Ground point','Fan Air Flow','Noise','Cleaning','Grease DE','Grease NDE'];
+const GR = [['IR กล้องอินฟราเรด °C',['ซ้าย','บน','ขวา'],'ir'],['Winding °C',['P1','P2','P3'],'w'],['Vibration mm/s',['1','2','3','4','5','6'],'v'],['Bearing °C',['DE','NDE'],'b'],['กระแส A',['เฟส 1','เฟส 2','เฟส 3'],'i']];
+const $ = s => document.querySelector(s), app = $('#app');
+const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n = v => v === '' || v == null || isNaN(+v) ? null : +v;
+const mx = a => { const x = (a || []).filter(v => v != null); return x.length ? Math.max(...x) : null; };
+const fd = d => d ? new Date(d + 'T00:00').toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'numeric' }) : '-';
+const f1 = v => v == null ? '-' : (Math.round(v * 10) / 10).toString();
+let ALL = [], M = [], byK = {}, H = [], P = [], A = [], by = {}, last = {}, loaded = 0, err = '', q = '', fq = '';
+let MS = [], PH = {}, PC = {}, E = '', busy = 0, R = 'dash'; const stk = []; const route = () => R;
+const chips = ['ปกติ','เฝ้าระวัง','เกินเกณฑ์'];
+const chip = l => `<span class="chip l${l}">${chips[l]}</span>`;
+
+function enrich(r) {
+  const m = byK[r.k] || {};
+  r.vm = mx(r.v); r.irm = mx(r.ir); r.wm = mx(r.w); r.bm = mx(r.b); r.im = mx(r.i);
+  r.load = r.im != null && m.a ? r.im / m.a * 100 : null;
+  const z = TH(m), t = [['Vib',r.vm,z.vib],['Bearing',r.bm,z.bear],['Winding',r.wm,z.wind],['IR',r.irm,z.ir],['Load',r.load,z.load]], why = [];
+  let l = 0;
+  t.forEach(([nm, v, th]) => { if (v == null) return; const x = v >= th[1] ? 2 : v >= th[0] ? 1 : 0; if (x) { why.push(nm + ' ' + f1(v)); l = Math.max(l, x); } });
+  r.lvl = l; r.why = why; return r;
+}
+
+function rebuild() {
+  byK = {}; ALL.forEach(m => byK[m.k] = m);
+  M = ALL.filter(m => m.pm === 'Y');
+  const mp = new Map(); [...H, ...P].forEach(r => mp.set(r.k + '_' + r.d, r));
+  A = [...mp.values()].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+  by = {}; last = {};
+  A.forEach(r => { enrich(r); (by[r.k] = by[r.k] || []).push(r); last[r.k] = r; });
+}
+
+function cfgView() {
+  return `<h2 style="margin-top:0">ตั้งค่า API (Google Apps Script)</h2>
+  <div class="card">
+    <p class="mute" style="margin-top:0">นำ Web App URL ที่ลงท้ายด้วย <code>/exec</code> จากการ Deploy ใน Google Apps Script มาวางด้านล่าง</p>
+    <label>Web App URL (/exec)
+      <input id="apiUrl" type="url" value="${e(getApi())}" placeholder="https://script.google.com/macros/s/.../exec">
+    </label>
+    <div class="row" style="margin-top:14px">
+      <button class="btn p" id="saveApi" type="button">บันทึกและเชื่อมต่อ</button>
+    </div>
+  </div>`;
+}
+
+function draw() {
+  const r = route();
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.r === (r === 'cfg' ? 'cfg' : byK[r] || r === 'edit' ? 'reg' : r)));
+  let h = err ? `<div class="msg">${e(err)}</div>` : '';
+  if (r === 'cfg' || !getApi()) { app.innerHTML = h + cfgView(); return; }
+  if (!loaded && !err) { app.innerHTML = h + '<p class="mute">กำลังโหลดข้อมูล…</p>'; return; }
+  if (!ALL.length) { app.innerHTML = h + '<div class="card">ยังไม่มีข้อมูลมอเตอร์ในระบบ</div>'; return; }
+  app.innerHTML = h + (r === 'edit' ? edit(byK[E]) : byK[r] ? detail(byK[r]) : r === 'list' ? list() : r === 'reg' ? reg() : r === 'new' ? form() : dash());
+  if (r === 'list') rows();
+  if (r === 'reg') regRows();
+  loadPhotos();
+}
+
+document.addEventListener('click', async ev => {
+  if (ev.target.closest('#saveApi')) {
+    const u = $('#apiUrl').value.trim();
+    if (!u) return dlg('ข้อมูลไม่ครบ', 'กรุณาวาง URL ของ Web App', { cancel: 0 });
+    setApi(u); err = ''; R = 'dash'; await init(); draw(); return;
+  }
+  const dm = ev.target.closest('[data-dm]'); if (dm) { DM = DM === +dm.dataset.dm ? 0 : +dm.dataset.dm; draw(); }
+  const pr = ev.target.closest('[data-pre]'); if (pr) window._pre = pr.dataset.pre;
+  const ee = ev.target.closest('[data-e]'); if (ee) E = ee.dataset.e;
+  const mb = ev.target.closest('[data-mt]'); if (mb) { const [a, b] = mb.dataset.mt.split('|'); mtDlg(a, b); }
+  if (ev.target.closest('#qflush')) flush();
+  if (ev.target.closest('#esave')) esave();
+  if (ev.target.closest('#enext')) enext();
+  const g = ev.target.closest('[data-go]'); if (g) { stk.push(route()); R = g.dataset.go; window.scrollTo(0, 0); draw(); }
+  if (ev.target.closest('[data-back]')) { R = stk.pop() || 'dash'; draw(); }
+  if (ev.target.closest('#save')) save();
+  if (ev.target.closest('#fill')) fill();
+});
+
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'q') { q = ev.target.value; rows(); }
+  if (ev.target.id === 'fq') { fq = ev.target.value; rows(); }
+  if (ev.target.id === 'fm') pick();
+  const f = ev.target.dataset.f;
+  if (f) { F[f] = ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value; regRows(); }
+});
+
+document.addEventListener('change', async ev => {
+  const t = ev.target;
+  if (t.dataset.dy !== undefined) { DY = +t.value; DM = 0; draw(); return; }
+  if (!t.dataset.plan) return;
+  const k = t.dataset.plan, on = t.checked;
+  if (!await dlg('ยืนยันการแก้แผน PM', `${e(byK[k].n)}<br>${on ? 'เพิ่มเข้าแผน PM' : 'เอาออกจากแผน PM'}`)) { t.checked = !on; return; }
+  try { await gs('setPlan', k, on); await dlg('บันทึกแล้ว', 'อัปเดตแผน PM เรียบร้อย', { cancel: 0 }); await load(); draw(); }
+  catch (x) { await dlg('ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
+});
+
+function dash() {
+  const today = new Date().toISOString().slice(0, 10), yr = today.slice(0, 4);
+  const L = M.map(m => ({ m, r: last[m.k] }));
+  const al = L.filter(x => x.r && x.r.lvl === 2).length, wr = L.filter(x => x.r && x.r.lvl === 1).length;
+  const done = L.filter(x => x.r && x.r.d.slice(0, 4) === yr).length;
+  const att = L.filter(x => x.r && x.r.lvl > 0).sort((a, b) => b.r.lvl - a.r.lvl);
+  const rec = [...A].reverse().slice(0, 8).map(r => `<tr data-go="${e(r.k)}"><td>${fd(r.d)}</td><td>${e(byK[r.k]?.n || r.k)}</td><td>${chip(r.lvl)}</td></tr>`).join('');
+  return `<div class="kpi"><div><b>${M.length}</b><span>มอเตอร์ในแผน PM</span></div><div><b style="color:var(--acc2)">${done}</b><span>ตรวจแล้วในปี ${+yr + 543}</span></div><div><b style="color:var(--warn)">${wr}</b><span>เฝ้าระวัง</span></div><div><b style="color:var(--bad)">${al}</b><span>เกินเกณฑ์</span></div></div>
+  <div class="card" data-go="reg" style="cursor:pointer">ทะเบียนมอเตอร์ทั้งโรงไฟฟ้า <b>${ALL.length}</b> ตัว · ไม่อยู่ในแผน PM ${ALL.length - M.length} ตัว · ข้อมูล nameplate ไม่ครบ ${ALL.filter(m => comp(m) < 100).length} ตัว</div>
+  <h2>มอเตอร์ที่ต้องติดตาม (ค่าล่าสุด)</h2><div class="card w"><table><tr><th>มอเตอร์</th><th>ตรวจล่าสุด</th><th>สาเหตุ</th><th></th></tr>${att.map(x => `<tr data-go="${e(x.m.k)}"><td>${e(x.m.n)}</td><td>${fd(x.r.d)}</td><td>${e(x.r.why.join(', '))}</td><td>${chip(x.r.lvl)}</td></tr>`).join('') || '<tr><td colspan=4 class="mute">ไม่มีรายการเกินเกณฑ์</td></tr>'}</table></div>
+  ${mon()}
+  <h2>บันทึกล่าสุด</h2><div class="card w"><table>${rec}</table></div>`;
+}
+
+function list() {
+  return `<div class="row"><input id="q" placeholder="ค้นหา KKS หรือชื่อ" value="${e(q)}"><select id="fq">${[['','ทั้งหมด'],['done','ตรวจแล้วปีนี้'],['todo','ยังไม่ตรวจปีนี้']].map(([k, t]) => `<option value="${k}" ${fq === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="card w"><table><thead><tr><th>KKS</th><th>ชื่อ</th><th>kW</th><th>ปีนี้</th><th>ตรวจล่าสุด</th><th>Vib</th><th>Bearing</th><th>Load %</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>`;
+}
+
+function rows() {
+  const tb = $('#tb'); if (!tb) return; const s = q.toLowerCase();
+  tb.innerHTML = M.filter(m => (!fq || (fq === 'done') === !!(last[m.k] && last[m.k].d.slice(0, 4) === new Date().getFullYear() + '')) && (m.k + m.n).toLowerCase().includes(s))
+    .map(m => { const r = last[m.k] || {}; return `<tr data-go="${e(m.k)}"><td>${e(m.k)}</td><td>${e(m.n)}</td><td>${f1(m.kw)}</td><td>${r.d && r.d.slice(0, 4) === new Date().getFullYear() + '' ? 'ตรวจแล้ว' : 'ยังไม่ตรวจ'}</td><td>${fd(r.d)}</td><td>${f1(r.vm)}</td><td>${f1(r.bm)}</td><td>${f1(r.load)}</td><td>${r.d ? chip(r.lvl) : ''}</td></tr>`; }).join('');
+}
+
+function chart(t, key, th, u) {
+  const p = (by[t] || []).filter(r => r[key] != null);
+  if (p.length < 2) return `<div class="card"><h3>${u[0]}</h3><span class="mute">มีข้อมูลไม่พอสำหรับกราฟ</span></div>`;
+  const t0 = new Date(p[0].d), t1 = new Date(p.at(-1).d), sp = Math.max(t1 - t0, 1), hi = Math.max(...p.map(r => r[key]), th ? th[0] : 0) * 1.1 || 1;
+  const X = d => 20 + (new Date(d) - t0) / sp * 290, Y = v => 100 - v / hi * 90;
+  const pts = p.map(r => `${X(r.d).toFixed(1)},${Y(r[key]).toFixed(1)}`).join(' ');
+  return `<div class="card"><h3>${u[0]}</h3><svg viewBox="0 0 320 112" width="100%" role="img" aria-label="${u[0]}"><line x1="20" y1="100" x2="310" y2="100" stroke="var(--line)"/>${th ? `<line x1="20" x2="310" y1="${Y(th[0])}" y2="${Y(th[0])}" stroke="var(--warn)" stroke-dasharray="3"/><text x="22" y="${Y(th[0]) - 2}">เฝ้าระวัง ${th[0]}</text>` : ''}<polyline points="${pts}" fill="none" stroke="var(--acc2)" stroke-width="2.2"/>${p.map(r => `<circle cx="${X(r.d)}" cy="${Y(r[key])}" r="3" fill="var(--acc)"><title>${fd(r.d)}: ${f1(r[key])} ${u[1]}</title></circle>`).join('')}<text x="2" y="12">${f1(hi / 1.1)}</text><text x="20" y="110">${fd(p[0].d)}</text><text x="310" y="110" text-anchor="end">${fd(p.at(-1).d)}</text></svg></div>`;
+}
+
+function detail0(m) {
+  const h = by[m.k] || [], r = h.at(-1), pct = (v, b) => v != null && b ? Math.min(v / b * 100, 130) : 0;
+  const cmp = r ? `<div class="card"><h3>ค่าที่วัดได้ เทียบ nameplate (${fd(r.d)})</h3>${[['กระแสสูงสุด', r.im, m.a, 'A'], ['กำลังไฟ', r.kw, m.kw, 'kW']].map(([l, v, b, u]) => `<div style="margin-bottom:10px">${l}: <b>${f1(v)}</b> / ${f1(b)} ${u} ${v != null && b ? `(${f1(v / b * 100)}%)` : ''}<div class="bar"><i style="width:${pct(v, b)}%;background:${v / b > 1 ? 'var(--bad)' : 'linear-gradient(90deg,var(--acc),var(--acc2))'}"></i></div></div>`).join('')}<div>สถานะ ${chip(r.lvl)} ${r.why.length ? e(r.why.join(', ')) : ''} ${r.rm ? `<br><span class="mute">หมายเหตุ: ${e(r.rm)}</span>` : ''}</div></div>` : '<div class="card mute">ยังไม่มีประวัติ PM</div>';
+  return `<div class="row"><button class="btn" data-back>‹ กลับ</button><button class="btn p" data-go="new" data-pre="${e(m.k)}">บันทึก PM ตัวนี้</button></div><h2 style="margin-top:0">${e(m.n)}</h2>${np(m)}${cmp}<div class="g" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${chart(m.k, 'vm', TH(m).vib, ['Vibration สูงสุด', 'mm/s'])}${chart(m.k, 'bm', TH(m).bear, ['Bearing temp สูงสุด', '°C'])}${chart(m.k, 'im', null, ['กระแสสูงสุด', 'A'])}${chart(m.k, 'irm', TH(m).ir, ['IR temp สูงสุด', '°C'])}</div><h2>ประวัติ PM</h2><div class="card w"><table><tr><th>วันที่</th><th>Vib</th><th>Bearing</th><th>Winding</th><th>IR</th><th>กระแส</th><th>Load %</th><th>สถานะ</th><th>หมายเหตุ</th></tr>${[...h].reverse().map(x => `<tr><td>${fd(x.d)}</td><td>${f1(x.vm)}</td><td>${f1(x.bm)}</td><td>${f1(x.wm)}</td><td>${f1(x.irm)}</td><td>${f1(x.im)}</td><td>${f1(x.load)}</td><td>${chip(x.lvl)}</td><td>${e(x.rm)}</td></tr>`).join('')}</table></div>`;
+}
+
+function form() {
+  const pre = window._pre || ''; window._pre = '';
+  const fld = ([t, ls, k]) => `<div class="card"><h3>${t}</h3><div class="g">${ls.map((l, i) => `<label>${l}<input type="number" step="any" inputmode="decimal" id="f-${k}-${i}"></label>`).join('')}</div></div>`;
+  setTimeout(() => { if (pre) { $('#fm').value = pre; pick(); } }, 0);
+  return `<h2 style="margin-top:0">บันทึก PM</h2><div class="card"><div class="row"><label>มอเตอร์ (KKS หรือชื่อ)<input id="fm" list="ml" autocomplete="off"></label><label>วันที่ตรวจ<input type="date" id="fd" value="${new Date().toISOString().slice(0, 10)}"></label><label>สถานะมอเตอร์<select id="fs"><option>Running</option><option>Stop</option><option>Overhaul</option></select></label></div><datalist id="ml">${ALL.map(m => `<option value="${e(m.k)}">${e(m.n)}</option>`).join('')}</datalist><div id="np" class="mute">เลือกมอเตอร์เพื่อดู nameplate</div></div>${GR.map(fld).join('')}<div class="card"><h3>กำลังไฟ</h3><label>kW ที่วัดได้<input type="number" step="any" id="f-kw"></label></div><div class="card"><h3>เช็กลิสต์ (ติ๊ก = ปกติ)</h3><div class="g">${CK.map((c, i) => `<label class="ck"><input type="checkbox" id="c${i}" checked>${c}</label>`).join('')}</div></div><div class="card"><label>หมายเหตุ<textarea id="rm" rows="2"></textarea></label></div><div class="row"><button class="btn" id="fill">เติมจากครั้งล่าสุด</button><button class="btn p" id="save">บันทึก</button></div><div id="out"></div>`;
+}
+
+function pick() {
+  const m = byK[$('#fm').value], o = $('#np');
+  if (!m) { o.textContent = 'เลือกมอเตอร์เพื่อดู nameplate'; return; }
+  const r = last[m.k];
+  o.innerHTML = `${e(m.n)} · ${f1(m.kw)} kW · ${f1(m.v)} V · ${f1(m.a)} A · ${f1(m.rpm)} rpm${r ? ` · ตรวจล่าสุด ${fd(r.d)}` : ''}`;
+}
+function fill() {
+  const r = last[$('#fm').value]; if (!r) return;
+  GR.forEach(([, ls, k]) => ls.forEach((_, i) => { const v = r[k][i]; $(`#f-${k}-${i}`).value = v ?? ''; }));
+  $('#f-kw').value = r.kw ?? '';
+  CK.forEach((_, i) => $('#c' + i).checked = r.ck?.[i] !== '0');
+  $('#fs').value = r.st || 'Running';
+}
+async function save() {
+  const k = $('#fm').value, d = $('#fd').value;
+  if (!byK[k] || !d) { await dlg('ข้อมูลไม่ครบ', 'เลือกมอเตอร์จากรายการและระบุวันที่ก่อนบันทึก', { cancel: 0 }); return; }
+  const r = { k, d, st: $('#fs').value, kw: n($('#f-kw').value), ck: CK.map((_, i) => $('#c' + i).checked ? '1' : '0'), rm: $('#rm').value.trim() };
+  GR.forEach(([, ls, g]) => r[g] = ls.map((_, i) => n($(`#f-${g}-${i}`).value)));
+  const dup = (by[k] || []).some(x => x.d === d);
+  if (!await dlg('ยืนยันการบันทึก PM', `${e(byK[k].n)}<br>วันที่ ${fd(d)}${dup ? '<br><b>มีบันทึกของวันนี้อยู่แล้ว จะถูกเขียนทับ</b>' : ''}`)) return;
+  try {
+    const st = await send('saveRecord', [r]);
+    if (st === 'queued') { H = H.filter(x => !(x.k === k && x.d === d)); H.push(r); rebuild(); }
+    await dlg('บันทึกแล้ว', st === 'queued' ? 'ไม่มีสัญญาณ เก็บไว้ในเครื่องแล้ว จะส่งลง Google Sheet อัตโนมัติเมื่อกลับมาออนไลน์' : 'บันทึกลง Google Sheet เรียบร้อย', { cancel: 0 });
+    if (st === 'ok') await load();
+    R = 'new'; window.scrollTo(0, 0); draw();
+  } catch (x) { await dlg('บันทึกไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
+}
+
+const gs = (fn, ...a) => api(fn, a);
+async function load() {
+  const d = await gs('getData');
+  ALL = d.motors || []; H = d.records || []; MS = d.maint || []; PH = {};
+  (d.photos || []).forEach(p => PH[p.k + '|' + p.t] = p);
+  P = []; loaded = 1; err = ''; rebuild();
+  if (route() !== 'new' && route() !== 'edit' && route() !== 'cfg') draw();
+}
+async function init() {
+  qbar();
+  if (!getApi()) { draw(); return; }
+  try { await load(); flush(); }
+  catch (x) { loaded = 1; err = 'โหลดข้อมูลไม่สำเร็จ: ' + (x.message || x); draw(); }
+}
+
+const F = { q:'', v:'', l:'', i:'', pm:false, gap:false }, REQ = ['sn','ins','ip','ven','mod','bde','bnd','wt','a','rpm','v','kw'];
+const comp = m => Math.round(REQ.filter(k => m[k] != null && m[k] !== '').length / REQ.length * 100);
+const opt = k => [...new Set(ALL.map(m => m[k]).filter(Boolean))].sort();
+const FLD = [['ไฟฟ้า',[['kw','กำลัง kW'],['v','แรงดัน V'],['a','กระแส A'],['rpm','รอบ rpm'],['pf','PF'],['ac','AC/DC'],['ins','Insulation'],['ip','IP'],['fr','Frame'],['abb','ABB type']]],['เครื่องกล',[['bde','Bearing DE'],['bnd','Bearing NDE'],['lu','จาระบี'],['rg','Regrease'],['gr','ปริมาณ g/bearing'],['wt','น้ำหนัก kg']]],['ผู้ผลิตและการติดตั้ง',[['ven','ผู้ผลิต'],['mod','รุ่น'],['sn','Serial'],['loc','ตำแหน่ง'],['sh','Space heater'],['br','Breaker']]]];
+
+function np(m) {
+  return `<div class="card"><div class="row"><div><b>${e(m.k)}</b><br><span class="mute">ข้อมูลครบ ${comp(m)}%</span></div><label class="ck"><input type="checkbox" data-plan="${e(m.k)}" ${m.pm === 'Y' ? 'checked' : ''}>อยู่ในแผน PM</label><button class="btn" data-e="${e(m.k)}" data-go="edit">แก้ไขข้อมูล</button></div>${FLD.map(([t, fs]) => `<h3 style="margin-top:12px">${t}</h3><div class="g">${fs.map(([k, l]) => `<div class="mute">${l}<br><b style="color:var(--ink)">${m[k] != null && m[k] !== '' ? e(m[k]) : '-'}</b></div>`).join('')}</div>`).join('')}</div>`;
+}
+function detail(m) {
+  const base = (by[m.k] || []).length ? detail0(m) : `<div class="row"><button class="btn" data-back>‹ กลับ</button><button class="btn p" data-go="new" data-pre="${e(m.k)}">บันทึก PM ตัวนี้</button></div><h2 style="margin-top:0">${e(m.n)}</h2>${np(m)}<div class="card mute">ยังไม่มีประวัติ PM</div>`;
+  return base + ph(m) + mt(m);
+}
+function reg() {
+  const sel = (f, k, t) => `<select data-f="${f}"><option value="">${t}</option>${opt(k).map(x => `<option ${F[f] === x ? 'selected' : ''}>${e(x)}</option>`).join('')}</select>`;
+  return `<h2 style="margin-top:0">ทะเบียนมอเตอร์ <span class="mute" id="cnt"></span></h2><div class="row"><input data-f="q" placeholder="ค้นหา KKS ชื่อ S/N รุ่น" value="${e(F.q)}">${sel('v', 'ven', 'ทุกผู้ผลิต')}${sel('l', 'loc', 'ทุกตำแหน่ง')}${sel('i', 'ins', 'ทุก insulation')}<label class="ck"><input type="checkbox" data-f="pm" ${F.pm ? 'checked' : ''}>เฉพาะในแผน PM</label><label class="ck"><input type="checkbox" data-f="gap" ${F.gap ? 'checked' : ''}>ข้อมูลไม่ครบ</label></div><div class="card w"><table><thead><tr><th>KKS</th><th>ชื่อ</th><th>kW</th><th>V</th><th>A</th><th>rpm</th><th>ผู้ผลิต</th><th>ตำแหน่ง</th><th>ข้อมูล</th><th>แผน PM</th></tr></thead><tbody id="rt"></tbody></table></div>`;
+}
+function regRows() {
+  const t = $('#rt'); if (!t) return; const s = F.q.toLowerCase();
+  const L = ALL.filter(m => (!F.v || m.ven === F.v) && (!F.l || m.loc === F.l) && (!F.i || m.ins === F.i) && (!F.pm || m.pm === 'Y') && (!F.gap || comp(m) < 100) && (!s || [m.k, m.n, m.sn, m.mod].join(' ').toLowerCase().includes(s)));
+  $('#cnt').textContent = `(${L.length}/${ALL.length})`;
+  t.innerHTML = L.slice(0, 200).map(m => `<tr data-go="${e(m.k)}"><td>${e(m.k)}</td><td>${e(m.n)}</td><td>${f1(m.kw)}</td><td>${f1(m.v)}</td><td>${f1(m.a)}</td><td>${f1(m.rpm)}</td><td>${e(m.ven)}</td><td>${e(m.loc)}</td><td>${comp(m)}%</td><td>${m.pm === 'Y' ? 'ใช่' : '-'}</td></tr>`).join('') + (L.length > 200 ? '<tr><td colspan="10" class="mute">แสดง 200 รายการแรก ใช้ตัวกรองเพื่อจำกัดผล</td></tr>' : '');
+}
+const TH = m => ({ vib:[m.vw ?? T.vib[0], m.va ?? T.vib[1]], bear:[m.bw ?? T.bear[0], m.ba ?? T.bear[1]], wind:[m.ww ?? T.wind[0], m.wa ?? T.wind[1]], ir:[m.iw ?? T.ir[0], m.ia ?? T.ir[1]], load:[m.lw ?? T.load[0], m.la ?? T.load[1]] });
+function dlg(t, h, o = {}) {
+  return new Promise(ok => {
+    const d = document.createElement('div'); d.className = 'ov';
+    d.innerHTML = `<div class="dl" role="dialog"><h3>${t}</h3><div>${h}</div><div class="row" style="margin:14px 0 0">${o.cancel === 0 ? '' : '<button class="btn" data-x="0">ยกเลิก</button>'}<button class="btn p" data-x="1">${o.ok || 'ยืนยัน'}</button></div></div>`;
+    d.addEventListener('click', ev => { const b = ev.target.closest('[data-x]'); if (!b) return; const y = b.dataset.x === '1', v = y && o.get ? o.get(d) : y; d.remove(); ok(v); });
+    document.body.appendChild(d);
+  });
+}
+
+// ---- คิวออฟไลน์ ----
+const qget = () => { try { return JSON.parse(localStorage.getItem('pmq') || '[]'); } catch (x) { return []; } };
+const qset = a => { try { localStorage.setItem('pmq', JSON.stringify(a)); return true; } catch (x) { return false; } };
+function qbar() {
+  const q = qget(), b = $('#qb'); if (!b) return;
+  b.innerHTML = (navigator.onLine ? '' : '<div class="msg">ออฟไลน์: บันทึก PM รูป และงานซ่อมได้ ข้อมูลจะเก็บในเครื่องก่อน</div>') + (q.length ? `<div class="msg">รอส่งลง Google Sheet ${q.length} รายการ <button class="btn" id="qflush">ส่งเลย</button></div>` : '');
+}
+function enq(fn, arg) { const q = qget(); q.push({ fn, arg }); if (!qset(q)) throw new Error('พื้นที่เก็บในเครื่องเต็ม ลองส่งข้อมูลที่ค้างก่อน'); qbar(); return 'queued'; }
+async function send(fn, arg) {
+  if (!navigator.onLine || qget().length) return navigator.onLine ? (await flush(), qget().length ? enq(fn, arg) : await send(fn, arg)) : enq(fn, arg);
+  try { await gs(fn, ...arg); return 'ok'; }
+  catch (x) { if (!navigator.onLine) return enq(fn, arg); throw x; }
+}
+async function flush() {
+  if (busy || !navigator.onLine) return; busy = 1; let q = qget(), n0 = q.length;
+  try { while (q.length) { await gs(q[0].fn, ...q[0].arg); q.shift(); qset(q); } } catch (x) {}
+  busy = 0; qbar(); if (n0 && !q.length) { try { await load(); draw(); } catch (x) {} }
+}
+window.addEventListener('online', () => { qbar(); flush(); });
+window.addEventListener('offline', qbar);
+setInterval(flush, 30000);
+
+// ---- รูปถ่าย (กล้องสด getUserMedia สำหรับ GitHub Pages) ----
+const gps = () => new Promise(ok => {
+  if (!navigator.geolocation) return ok(null);
+  navigator.geolocation.getCurrentPosition(p => ok([+p.coords.latitude.toFixed(6), +p.coords.longitude.toFixed(6)]), () => ok(null), { timeout: 8000, enableHighAccuracy: true });
+});
+function ph(m) {
+  return `<h2>รูปภาพ</h2><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${[['nameplate', 'Nameplate'], ['motor', 'ตัวมอเตอร์']].map(([t, l]) => {
+    const p = PH[m.k + '|' + t];
+    return `<div class="card"><h3>${l}</h3>${p ? `<img data-photo="${e(p.id)}" alt="${l}" style="width:100%;border-radius:10px;min-height:80px;background:var(--line)">` : '<p class="mute">ยังไม่มีรูป</p>'}${p && p.lat != null ? `<p class="mute">พิกัด ${p.lat}, ${p.lng} · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">เปิดแผนที่</a></p>` : ''}<div class="row" style="margin:8px 0 0"><button class="btn p" type="button" onclick="openCam('${e(m.k)}','${t}')">${p ? 'เปิดกล้องถ่ายใหม่' : 'เปิดกล้องถ่ายรูป'}</button></div></div>`;
+  }).join('')}</div>`;
+}
+function loadPhotos() {
+  document.querySelectorAll('img[data-photo]').forEach(async i => {
+    const id = i.dataset.photo;
+    PC[id] = PC[id] || gs('getPhoto', id).catch(() => null);
+    const u = await PC[id];
+    if (u) i.src = u; else i.alt = 'โหลดรูปไม่ได้ (ออฟไลน์?)';
+  });
+}
+async function openCam(k, t) {
+  const posP = t === 'motor' ? gps() : Promise.resolve(null);
+  let stream = null;
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('เบราว์เซอร์ไม่รองรับกล้องสด');
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+  } catch (x) {
+    await dlg('เปิดกล้องสดไม่ได้', `สาเหตุ: ${e(x.message || x)}<br><br>กรุณาอนุญาตสิทธิ์ Camera ให้เว็บไซต์นี้ในเบราว์เซอร์`, { cancel: 0 });
+    return;
+  }
+  const d = document.createElement('div'); d.className = 'ov';
+  d.innerHTML = `<div class="dl"><h3>${t === 'motor' ? 'ถ่ายรูปตัวมอเตอร์' : 'ถ่ายรูป Nameplate'}</h3><video id="camV" autoplay playsinline muted style="width:100%;border-radius:10px;background:#000"></video><div class="row" style="margin-top:12px"><button class="btn" id="camX" type="button">ยกเลิก</button><button class="btn p" id="camS" type="button">ถ่ายภาพ</button></div></div>`;
+  document.body.appendChild(d);
+  const v = d.querySelector('#camV'); v.srcObject = stream;
+  const stop = () => { if (stream) { stream.getTracks().forEach(tr => tr.stop()); stream = null; } };
+  d.querySelector('#camX').onclick = () => { stop(); d.remove(); };
+  d.querySelector('#camS').onclick = async () => {
+    const s = Math.min(1, 1280 / Math.max(v.videoWidth || 1280, v.videoHeight || 720));
+    const c = document.createElement('canvas'); c.width = (v.videoWidth || 1280) * s; c.height = (v.videoHeight || 720) * s;
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', 0.75);
+    stop(); d.remove();
+    const pos = await posP, old = PH[k + '|' + t];
+    const v2 = await dlg(t === 'motor' ? 'บันทึกรูปมอเตอร์' : 'บันทึกรูป Nameplate',
+      `${e(byK[k].n)}<br><img src="${data}" style="width:100%;border-radius:10px;margin-top:8px">${t === 'motor' ? `<label>พิกัด (lat, lng)<input id="ll" ${pos ? 'readonly' : ''} value="${pos ? pos.join(', ') : ''}" placeholder="18.2921, 99.7515"></label><span class="mute">${pos ? 'ได้พิกัดจากเครื่อง ณ ตอนถ่ายแล้ว' : 'ไม่ได้พิกัดอัตโนมัติ ให้วางพิกัดจาก Google Maps หรือเว้นว่าง'}</span>` : ''}${old ? '<br><b>จะแทนที่รูปเดิม</b>' : ''}`,
+      { get: x => ({ ll: (x.querySelector('#ll') || {}).value || '' }) });
+    if (!v2) return;
+    const [la, ln] = (v2.ll || '').split(',').map(x => n(x.trim()));
+    try {
+      const st = await send('savePhoto', [{ k, t, data, lat: la ?? null, lng: ln ?? null }]);
+      await dlg('บันทึกแล้ว', st === 'queued' ? 'เก็บไว้ในเครื่อง รอส่งเมื่อมีสัญญาณ' : 'บันทึกรูปเรียบร้อย', { cancel: 0 });
+      if (st === 'ok') await load(); draw();
+    } catch (err2) { await dlg('บันทึกรูปไม่สำเร็จ', e(err2.message || err2), { cancel: 0 }); }
+  };
+}
+
+// ---- ประวัติซ่อม/CM ----
+const MT = ['CM ซ่อมแก้ไข','เปลี่ยนอะไหล่','เติมจาระบี','Overhaul','Rewind','อื่นๆ'];
+function mt(m) {
+  const L = MS.filter(x => x.k === m.k).sort((a, b) => a.d < b.d ? 1 : -1);
+  return `<h2>ประวัติซ่อมบำรุง</h2><div class="card w"><div class="row" style="margin:6px 0 10px"><button class="btn p" data-mt="${e(m.k)}|">เพิ่มรายการ</button></div><table><tr><th>วันที่</th><th>ประเภท</th><th>รายละเอียด</th><th>อะไหล่</th><th>หยุดเครื่อง ชม.</th><th></th></tr>${L.map(x => `<tr><td>${fd(x.d)}</td><td>${e(x.t)}</td><td style="white-space:normal">${e(x.x)}</td><td>${e(x.p)}</td><td>${f1(x.h)}</td><td><button class="btn" data-mt="${e(m.k)}|${e(x.id)}">แก้ไข</button></td></tr>`).join('') || '<tr><td colspan="6" class="mute">ยังไม่มีรายการ</td></tr>'}</table></div>`;
+}
+async function mtDlg(k, id) {
+  const o = MS.find(x => x.id === id) || { d: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), t: MT[0], x: '', p: '', h: '' };
+  if (id && !navigator.onLine) { await dlg('ออฟไลน์', 'การแก้หรือลบรายการเดิมต้องมีสัญญาณอินเทอร์เน็ต', { cancel: 0 }); return; }
+  const q = (d, s) => d.querySelector(s);
+  const v = await dlg(id ? 'แก้ไขรายการซ่อม' : 'เพิ่มรายการซ่อม', `<label>วันที่<input type="date" id="md" value="${e(o.d)}"></label><label>ประเภท<select id="mtp">${MT.map(t => `<option ${t === o.t ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>รายละเอียด (อาการ / งานที่ทำ)<textarea id="mx" rows="3">${e(o.x)}</textarea></label><label>อะไหล่ที่ใช้<input id="mp" value="${e(o.p)}"></label><label>หยุดเครื่อง (ชั่วโมง)<input id="mh" type="number" step="any" value="${e(o.h ?? '')}"></label>${id ? '<label class="ck" style="margin-top:10px"><input type="checkbox" id="mdel">ลบรายการนี้</label>' : ''}`, { ok: 'ถัดไป', get: d => ({ d: q(d, '#md').value, t: q(d, '#mtp').value, x: q(d, '#mx').value.trim(), p: q(d, '#mp').value.trim(), h: n(q(d, '#mh').value), del: !!(q(d, '#mdel') || {}).checked }) });
+  if (!v) return;
+  if (!v.d || !v.x) { await dlg('ข้อมูลไม่ครบ', 'ระบุวันที่และรายละเอียดงาน', { cancel: 0 }); return; }
+  try {
+    if (v.del) { if (!await dlg('ยืนยันการลบ', `ลบรายการ ${e(o.t)} วันที่ ${fd(o.d)} ?<br><b>ลบแล้วกู้คืนไม่ได้</b>`)) return; await gs('deleteMaint', id); }
+    else {
+      if (!await dlg(id ? 'ยืนยันการแก้ไข' : 'ยืนยันการบันทึก', `${e(byK[k].n)}<br>${fd(v.d)} · ${e(v.t)}<br>${e(v.x)}`)) return;
+      const rec = { id: id || '', k, d: v.d, t: v.t, x: v.x, p: v.p, h: v.h };
+      const st = await send('saveMaint', [rec]);
+      if (st === 'queued') { MS = MS.filter(x => x.id !== id); MS.push({ ...rec, id: id || 'tmp' + Date.now() }); await dlg('บันทึกแล้ว', 'เก็บไว้ในเครื่อง รอส่งเมื่อมีสัญญาณ', { cancel: 0 }); draw(); return; }
+    }
+    await dlg('บันทึกแล้ว', 'ดำเนินการเรียบร้อย', { cancel: 0 }); await load(); draw();
+  } catch (x) { await dlg('ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
+}
+
+// ---- แก้ไขข้อมูลมอเตอร์ + เกณฑ์เตือนรายตัว ----
+const NUM = ['kw','v','a','rpm','pf','ip','wt','vw','va','bw','ba','ww','wa','iw','ia','lw','la'];
+const TF = [['vw','Vib เฝ้าระวัง mm/s',T.vib[0]],['va','Vib เกินเกณฑ์ mm/s',T.vib[1]],['bw','Bearing เฝ้าระวัง °C',T.bear[0]],['ba','Bearing เกินเกณฑ์ °C',T.bear[1]],['ww','Winding เฝ้าระวัง °C',T.wind[0]],['wa','Winding เกินเกณฑ์ °C',T.wind[1]],['iw','IR เฝ้าระวัง °C',T.ir[0]],['ia','IR เกินเกณฑ์ °C',T.ir[1]],['lw','Load เฝ้าระวัง %',T.load[0]],['la','Load เกินเกณฑ์ %',T.load[1]]];
+const EF = [['n','ชื่อ'],...FLD.flatMap(x => x[1]),['br','Breaker']], LAB = {}; [...EF, ...TF].forEach(x => LAB[x[0]] = x[1]);
+function edit(m) {
+  if (!m) return '<div class="card">ไม่พบมอเตอร์</div>';
+  return `<div class="row"><button class="btn" data-back>‹ ยกเลิก</button></div><h2 style="margin-top:0">แก้ไขข้อมูล ${e(m.k)} <span class="mute">(ครบ ${comp(m)}%)</span></h2><div class="card"><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${EF.map(([k, l]) => `<label>${l}<input data-ef="${k}" inputmode="${NUM.includes(k) ? 'decimal' : 'text'}" value="${e(m[k] ?? '')}"></label>`).join('')}</div></div><div class="card"><h3>เกณฑ์เตือนของมอเตอร์ตัวนี้</h3><p class="mute">เว้นว่าง = ใช้ค่ามาตรฐาน</p><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${TF.map(([k, l, d]) => `<label>${l}<input type="number" step="any" data-ef="${k}" value="${e(m[k] ?? '')}" placeholder="${d}"></label>`).join('')}</div></div><div class="row"><button class="btn p" id="esave">บันทึกการแก้ไข</button><button class="btn" id="enext">ข้อมูลไม่ครบตัวถัดไป ›</button></div>`;
+}
+async function esave() {
+  const m = byK[E], ch = {}, ln = [], bad = [];
+  document.querySelectorAll('[data-ef]').forEach(i => {
+    const k = i.dataset.ef; let v = i.value.trim();
+    if (NUM.includes(k)) { if (v !== '' && isNaN(+v)) { bad.push(LAB[k]); return; } v = v === '' ? '' : +v; }
+    if (String(v) !== String(m[k] ?? '')) { ch[k] = v; ln.push(`${LAB[k]}: ${e(m[k] ?? '-')} → ${e(v === '' ? '-' : v)}`); }
+  });
+  if (bad.length) { await dlg('ค่าไม่ถูกต้อง', 'ต้องเป็นตัวเลข: ' + e(bad.join(', ')), { cancel: 0 }); return; }
+  if (!ln.length) { await dlg('ไม่มีการเปลี่ยนแปลง', 'ยังไม่ได้แก้ข้อมูลใดเลย', { cancel: 0 }); return; }
+  if (!await dlg('ยืนยันการแก้ไข ' + e(m.k), ln.join('<br>'))) return;
+  if (!navigator.onLine) { await dlg('ออฟไลน์', 'การแก้ข้อมูลทะเบียนต้องมีสัญญาณอินเทอร์เน็ต', { cancel: 0 }); return; }
+  try { await gs('updateMotor', m.k, ch); await dlg('บันทึกแล้ว', 'แก้ไขข้อมูลเรียบร้อย', { cancel: 0 }); await load(); R = m.k; window.scrollTo(0, 0); draw(); }
+  catch (x) { await dlg('บันทึกไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
+}
+function enext() {
+  const i = ALL.findIndex(x => x.k === E), nx = ALL.slice(i + 1).find(x => comp(x) < 100) || ALL.find(x => comp(x) < 100);
+  if (!nx) { dlg('ครบทุกตัวแล้ว', 'ไม่มีมอเตอร์ที่ข้อมูลไม่ครบ', { cancel: 0 }); return; }
+  E = nx.k; window.scrollTo(0, 0); draw();
+}
+
+let DY = new Date().getFullYear(), DM = 0;
+const MN = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function mon() {
+  const ys = [...new Set([...A.map(r => +r.d.slice(0, 4)), new Date().getFullYear()])].sort((a, b) => b - a);
+  const inM = (m, mo) => (by[m.k] || []).filter(r => +r.d.slice(0, 4) === DY && (!mo || +r.d.slice(5, 7) === mo));
+  const cnt = Array.from({ length: 12 }, (_, i) => M.filter(m => inM(m, i + 1).length).length);
+  let det = '';
+  if (DM) {
+    const ok = M.filter(m => inM(m, DM).length), no = M.filter(m => !inM(m, DM).length);
+    const tb = (L, f) => `<div class="w" style="max-height:320px;overflow:auto"><table>${L.map(m => `<tr data-go="${e(m.k)}"><td>${e(m.n)}</td><td>${f(m)}</td></tr>`).join('') || '<tr><td class="mute">ไม่มี</td></tr>'}</table></div>`;
+    det = `<div class="g" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))"><div class="card"><h3>ตรวจแล้ว ${ok.length} ตัว</h3>${tb(ok, m => inM(m, DM).map(r => fd(r.d)).join(', '))}</div><div class="card"><h3>ยังไม่ตรวจ ${no.length} ตัว</h3>${tb(no, m => last[m.k] ? 'ล่าสุด ' + fd(last[m.k].d) : 'ไม่เคยตรวจ')}</div></div>`;
+  }
+  return `<h2>การตรวจรายเดือน (กดเดือนเพื่อดูรายชื่อ)</h2><div class="row"><label style="max-width:200px">ปี<select data-dy>${ys.map(y => `<option value="${y}" ${y === DY ? 'selected' : ''}>${y + 543}</option>`).join('')}</select></label></div><div class="card w"><table>${cnt.map((c, i) => `<tr data-dm="${i + 1}" style="cursor:pointer;${DM === i + 1 ? 'background:var(--acc-soft)' : ''}"><td>${MN[i]}</td><td>${c}/${M.length}</td><td style="width:55%"><div class="bar"><i style="width:${M.length ? c / M.length * 100 : 0}%"></i></div></td></tr>`).join('')}</table></div>${det}`;
+}
+init();
+</script>
+</body>
+</html>
