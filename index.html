@@ -166,10 +166,10 @@ function doLogin(msg) {
   if (loginP) return loginP;
   loginP = (async () => {
     for (;;) {
-      const v = await dlg('เข้าสู่ระบบ PM Motor 1E', `${msg ? `<div class="msg">${e(msg)}</div>` : ''}<label>รหัสแผนก<input id="lc" type="password" inputmode="numeric" autocomplete="off"></label><label>ชื่อ–นามสกุล (ใช้บันทึกว่าใครแก้ไขข้อมูล)<input id="ln" value="${e(localStorage.getItem('pm_user') || '')}"></label>`, { ok: 'เข้าสู่ระบบ', cancel: 0, get: d => ({ c: d.querySelector('#lc').value.trim(), n: d.querySelector('#ln').value.trim() }) });
-      if (!v.c || v.n.length < 2) { msg = 'กรอกรหัสแผนกและชื่อให้ครบ'; continue; }
+      const v = await dlg('เข้าสู่ระบบ PM Motor 1E', `${msg ? `<div class="msg">${e(msg)}</div>` : ''}<label>แผนก (เช่น 2E0)<input id="ld" autocapitalize="characters" autocomplete="off" value="${e(localStorage.getItem('pm_dept') || '')}"></label><label>รหัสผ่าน<input id="lc" type="password" inputmode="numeric" autocomplete="off"></label><label>ชื่อ–นามสกุล (ใช้บันทึกว่าใครแก้ไขข้อมูล)<input id="ln" value="${e(localStorage.getItem('pm_user') || '')}"></label>`, { ok: 'เข้าสู่ระบบ', cancel: 0, get: d => ({ d: d.querySelector('#ld').value.trim(), c: d.querySelector('#lc').value.trim(), n: d.querySelector('#ln').value.trim() }) });
+      if (!v.d || !v.c || v.n.length < 2) { msg = 'กรอกแผนก รหัสผ่าน และชื่อให้ครบ'; continue; }
       try {
-        const r = await api('login', [v.c, v.n]);
+        const r = await api('login', [v.d, v.c, v.n]);
         localStorage.setItem('pm_token', r.token); localStorage.setItem('pm_user', r.name); localStorage.setItem('pm_dept', r.dept);
         setNavUser(); return;
       } catch (x) { msg = x.message || String(x); }
