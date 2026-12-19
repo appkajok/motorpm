@@ -129,6 +129,7 @@ a{color:var(--acc2)}
 .pv table{width:100%;border-collapse:collapse;margin:3px 0 7px}.pv td,.pv th{border:1px solid #000;padding:2px 4px;white-space:normal;color:#000;text-align:left;font-size:10.5px}
 .pv .sm td,.pv .sm th{font-size:9px;padding:2px}.pv p{white-space:pre-wrap;margin:2px 0 6px;min-height:14px}.pv figure{margin:0}.pv figcaption{font-size:10px}
 .pv .w{overflow-x:auto}.pf{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
 @media print{@page{size:A4;margin:9mm}nav,#qb,.noprint,.ov{display:none!important}body{background:#fff;padding:0}main{padding:0;max-width:none}.pv{padding:0;max-width:none}.pb{page-break-after:always}}
 @media(max-width:960px){.kpi{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){
@@ -140,6 +141,8 @@ a{color:var(--acc2)}
   .row>*{min-width:100%}.row .btn{width:100%}.g{grid-template-columns:repeat(2,1fr)}
 }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
 <nav>
@@ -148,7 +151,6 @@ a{color:var(--acc2)}
   <a data-go="list" data-r="list">แผน PM</a>
   <a data-go="reg" data-r="reg">ทะเบียนมอเตอร์</a>
   <a data-go="new" data-r="new">บันทึก PM</a>
-  <a data-go="cfg" data-r="cfg">ตั้งค่า API</a>
 </nav>
 <div id="qb"></div>
 <main id="app"><p class="mute">กำลังโหลดข้อมูล…</p></main>
@@ -210,30 +212,18 @@ function rebuild() {
   A.forEach(r => { enrich(r); (by[r.k] = by[r.k] || []).push(r); last[r.k] = r; });
 }
 
-function cfgView() {
-  return `<h2 style="margin-top:0">ตั้งค่า API (Google Apps Script)</h2>
-  <div class="card">
-    <p class="mute" style="margin-top:0">นำ Web App URL ที่ลงท้ายด้วย <code>/exec</code> จากการ Deploy ใน Google Apps Script มาวางด้านล่าง</p>
-    <label>Web App URL (/exec)
-      <input id="apiUrl" type="url" value="${e(getApi())}" placeholder="https://script.google.com/macros/s/.../exec">
-    </label>
-    <div class="row" style="margin-top:14px">
-      <button class="btn p" id="saveApi" type="button">บันทึกและเชื่อมต่อ</button>
-    </div>
-  </div>`;
-}
 
 function draw() {
   const r = route();
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.r === (r === 'cfg' ? 'cfg' : byK[r] || r === 'edit' || r === 'wo' || r === 'pr' ? 'reg' : r)));
   let h = err ? `<div class="msg">${e(err)}</div>` : '';
-  if (r === 'cfg' || !getApi()) { app.innerHTML = h + cfgView(); return; }
+  if (!getApi()) { app.innerHTML = h + '<div class="msg">ไม่พบลิงก์ API ในไฟล์ index.html</div>'; return; }
   if (!loaded && !err) { app.innerHTML = h + '<p class="mute">กำลังโหลดข้อมูล…</p>'; return; }
   if (!ALL.length) { app.innerHTML = h + '<div class="card">ยังไม่มีข้อมูลมอเตอร์ในระบบ</div>'; return; }
   app.innerHTML = h + (r === 'wo' ? woForm() : r === 'pr' ? woPrint() : r === 'edit' ? edit(byK[E]) : byK[r] ? detail(byK[r]) : r === 'list' ? list() : r === 'reg' ? reg() : r === 'new' ? form() : dash());
   if (r === 'list') rows();
   if (r === 'reg') regRows();
-  loadPhotos();
+  loadPhotos(); initPads(); updWoBtns();
 }
 
 function zoom(src, alt) {
@@ -437,9 +427,28 @@ const gps = () => new Promise(ok => {
 function ph(m) {
   return `<h2>รูปภาพ</h2><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">${[['nameplate', 'Nameplate'], ['motor', 'ตัวมอเตอร์']].map(([t, l]) => {
     const p = PH[m.k + '|' + t];
-    return `<div class="card"><h3>${l}</h3>${p ? `<img data-photo="${e(p.id)}" alt="${l}" title="กดเพื่อขยาย" style="width:100%;max-width:240px;height:150px;object-fit:cover;display:block;border-radius:10px;cursor:zoom-in;background:var(--line)">` : '<p class="mute">ยังไม่มีรูป</p>'}${p && p.lat != null ? `<p class="mute">พิกัด ${p.lat}, ${p.lng} · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">เปิดแผนที่</a></p>` : ''}<div class="row" style="margin:8px 0 0"><button class="btn p" type="button" onclick="openCam('${e(m.k)}','${t}')">${p ? 'เปิดกล้องถ่ายใหม่' : 'เปิดกล้องถ่ายรูป'}</button></div></div>`;
+    return `<div class="card"><h3>${l}</h3>${p ? `<img data-photo="${e(p.id)}" alt="${l}" title="กดเพื่อขยาย" style="width:100%;max-width:240px;height:150px;object-fit:cover;display:block;border-radius:10px;cursor:zoom-in;background:var(--line)">` : '<p class="mute">ยังไม่มีรูป</p>'}${p && p.lat != null ? `<p class="mute">พิกัด ${p.lat}, ${p.lng} · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${p.lat},${p.lng}">เปิดแผนที่</a></p>` : ''}<div class="row" style="margin:8px 0 0"><button class="btn p" type="button" onclick="openCam('${e(m.k)}','${t}')">${p ? 'เปิดกล้องถ่ายใหม่' : 'เปิดกล้องถ่ายรูป'}</button><label class="btn" style="text-align:center">เลือกจากคลังภาพ<input type="file" accept="image/*" hidden data-gal="${e(m.k)}|${t}"></label></div></div>`;
   }).join('')}</div>`;
 }
+async function photoConfirm(k, t, data, pos, gallery) {
+  const old = PH[k + '|' + t];
+  const v2 = await dlg(t === 'motor' ? 'บันทึกรูปมอเตอร์' : 'บันทึกรูป Nameplate',
+    `${e(byK[k].n)}<br><img src="${data}" style="width:100%;border-radius:10px;margin-top:8px">${t === 'motor' ? `<label>พิกัด (lat, lng)<input id="ll" ${pos ? 'readonly' : ''} value="${pos ? pos.join(', ') : ''}" placeholder="18.2921, 99.7515"></label><span class="mute">${pos ? 'ได้พิกัดจากเครื่อง ณ ตอนถ่ายแล้ว' : gallery ? 'รูปจากคลังภาพ จึงไม่ใช้ GPS อัตโนมัติ (ตำแหน่งเครื่องอาจไม่ตรงกับที่ถ่าย) กรอกพิกัดเองหรือเว้นว่าง' : 'ไม่ได้พิกัดอัตโนมัติ ให้วางพิกัดจาก Google Maps หรือเว้นว่าง'}</span>` : ''}${old ? '<br><b>จะแทนที่รูปเดิม</b>' : ''}`,
+    { get: x => ({ ll: (x.querySelector('#ll') || {}).value || '' }) });
+  if (!v2) return;
+  const [la, ln] = (v2.ll || '').split(',').map(x => n(x.trim()));
+  try {
+    const st = await send('savePhoto', [{ k, t, data, lat: la ?? null, lng: ln ?? null }]);
+    await dlg('บันทึกแล้ว', st === 'queued' ? 'เก็บไว้ในเครื่อง รอส่งเมื่อมีสัญญาณ' : 'บันทึกรูปเรียบร้อย', { cancel: 0 });
+    if (st === 'ok') await load(); draw();
+  } catch (err2) { await dlg('บันทึกรูปไม่สำเร็จ', e(err2.message || err2), { cancel: 0 }); }
+}
+document.addEventListener('change', async ev => {
+  const t = ev.target; if (!t.matches('[data-gal]')) return;
+  const f = t.files[0]; if (!f) return; const [k, ty] = t.dataset.gal.split('|');
+  let data; try { data = await shrink(f); } catch (x) { await dlg('อ่านรูปไม่ได้', 'ลองเลือกรูปอื่น', { cancel: 0 }); return; }
+  t.value = ''; await photoConfirm(k, ty, data, null, true);
+});
 function loadPhotos() {
   document.querySelectorAll('img[data-photo]').forEach(async i => {
     const id = i.dataset.photo;
@@ -470,17 +479,7 @@ async function openCam(k, t) {
     c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
     const data = c.toDataURL('image/jpeg', 0.75);
     stop(); d.remove();
-    const pos = await posP, old = PH[k + '|' + t];
-    const v2 = await dlg(t === 'motor' ? 'บันทึกรูปมอเตอร์' : 'บันทึกรูป Nameplate',
-      `${e(byK[k].n)}<br><img src="${data}" style="width:100%;border-radius:10px;margin-top:8px">${t === 'motor' ? `<label>พิกัด (lat, lng)<input id="ll" ${pos ? 'readonly' : ''} value="${pos ? pos.join(', ') : ''}" placeholder="18.2921, 99.7515"></label><span class="mute">${pos ? 'ได้พิกัดจากเครื่อง ณ ตอนถ่ายแล้ว' : 'ไม่ได้พิกัดอัตโนมัติ ให้วางพิกัดจาก Google Maps หรือเว้นว่าง'}</span>` : ''}${old ? '<br><b>จะแทนที่รูปเดิม</b>' : ''}`,
-      { get: x => ({ ll: (x.querySelector('#ll') || {}).value || '' }) });
-    if (!v2) return;
-    const [la, ln] = (v2.ll || '').split(',').map(x => n(x.trim()));
-    try {
-      const st = await send('savePhoto', [{ k, t, data, lat: la ?? null, lng: ln ?? null }]);
-      await dlg('บันทึกแล้ว', st === 'queued' ? 'เก็บไว้ในเครื่อง รอส่งเมื่อมีสัญญาณ' : 'บันทึกรูปเรียบร้อย', { cancel: 0 });
-      if (st === 'ok') await load(); draw();
-    } catch (err2) { await dlg('บันทึกรูปไม่สำเร็จ', e(err2.message || err2), { cancel: 0 }); }
+    await photoConfirm(k, t, data, await posP, false);
   };
 }
 
@@ -575,12 +574,16 @@ function wstage(s, t) {
 }
 function woList(m) {
   const L = WOS.filter(x => x.k === m.k).sort((a, b) => (a.d.from || '') < (b.d.from || '') ? 1 : -1);
-  return `<h2>ใบงานซ่อม / Overhaul (Inspection Sheet)</h2><div class="card w"><div class="row" style="margin:6px 0 10px"><button class="btn p" data-wo="${e(m.k)}|">เปิดใบงานใหม่</button></div><table><tr><th>เริ่ม</th><th>ประเภท</th><th>WO No.</th><th>สถานะ</th><th></th></tr>${L.map(x => `<tr><td>${fd(x.d.from)}</td><td>${e(x.ty)}</td><td>${e(x.d.woNo || '-')}</td><td>${x.st === 'closed' ? 'ปิดงาน' : 'เปิดงาน'}</td><td><button class="btn" data-wo="${e(m.k)}|${e(x.id)}">เปิด/แก้ไข</button> <button class="btn" data-wp="${e(x.id)}">พิมพ์</button></td></tr>`).join('') || '<tr><td colspan="5" class="mute">ยังไม่มีใบงาน</td></tr>'}</table></div>`;
+  return `<h2>ใบงานซ่อม / Overhaul (Inspection Sheet)</h2><div class="card w"><div class="row" style="margin:6px 0 10px"><button class="btn p" data-wo="${e(m.k)}|">เปิดใบงานใหม่</button></div><table><tr><th>เริ่ม</th><th>ประเภท</th><th>WO No.</th><th>สถานะ</th><th></th></tr>${L.map(x => `<tr><td>${fd(x.d.from)}</td><td>${e(x.ty)}</td><td>${e(x.d.woNo || '-')}</td><td>${x.st === 'closed' ? 'ปิดงาน' : 'เปิดงาน'}</td><td><button class="btn" data-wo="${e(m.k)}|${e(x.id)}">เปิด/แก้ไข</button> <button class="btn" data-wp="${e(x.id)}">พิมพ์</button> <button class="btn" data-wd="${e(x.id)}">PDF</button></td></tr>`).join('') || '<tr><td colspan="5" class="mute">ยังไม่มีใบงาน</td></tr>'}</table></div>`;
 }
 function photoCard() {
-  if (!W.saved) return '<div class="card mute">บันทึกใบงานก่อน จึงจะเพิ่มรูปประกอบได้</div>';
-  const n = +W.d.pc || 0, L = Array.from({ length: n }, (_, i) => i).filter(i => PH[W.k + '|wo:' + W.id + ':' + i]);
-  return `<div class="card"><h3>รูปประกอบ (กดรูปเพื่อขยาย)</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${L.map(i => `<div><img data-photo="${e(PH[W.k + '|wo:' + W.id + ':' + i].id)}" alt="รูป ${i + 1}" style="width:100%;height:110px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:var(--line)"><span class="mute">${e(W.d['cap.' + i] || '')}</span></div>`).join('')}</div><label class="btn" style="display:inline-block;margin-top:8px">เพิ่มรูป<input type="file" accept="image/*" hidden data-wph></label></div>`;
+  const n = +W.d.pc || 0, it = [], z = 'width:100%;height:110px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:var(--line)';
+  for (let i = 0; i < n; i++) {
+    const pd = (W.pend || []).find(p => p.n === i), sv = PH[W.k + '|wo:' + W.id + ':' + i], cap = e(W.d['cap.' + i] || '');
+    if (pd) it.push(`<div><img data-photo="pending" src="${pd.data}" alt="รูปใหม่" style="${z}"><span class="mute">${cap} (ยังไม่บันทึก)</span><br><button class="btn" type="button" data-wpx="${i}">ลบรูปนี้</button></div>`);
+    else if (sv) it.push(`<div><img data-photo="${e(sv.id)}" alt="รูป ${i + 1}" style="${z}"><span class="mute">${cap}</span></div>`);
+  }
+  return `<div class="card"><h3>รูปประกอบ (กดรูปเพื่อขยาย)</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${it.join('') || '<span class="mute">ยังไม่มีรูป</span>'}</div><label class="btn" style="display:inline-block;margin-top:8px">เพิ่มรูป (ถ่ายหรือเลือกจากคลังภาพ)<input type="file" accept="image/*" hidden data-wph></label><p class="mute" style="margin:6px 0 0">รูปจะถูกอัปโหลดตอนกด "บันทึกใบงาน"</p></div>`;
 }
 function woForm() {
   const m = byK[W.k] || {};
@@ -593,27 +596,76 @@ function woForm() {
   <div class="card"><h3>งานเปลี่ยน / ซ่อม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${RPF.map(([k, l, t]) => fi('rp.' + k, l, t)).join('')}</div>
   <label>รายการอะไหล่ (บรรทัดละ 1 รายการ: ชื่อ | จำนวน | Part No. | ราคา/หน่วย)<textarea data-p="parts" rows="4" placeholder="Bearing DE 6313ZZ | 1 EA | |">${e(W.d.parts || '')}</textarea></label>
   ${fi('dev', 'เครื่องมือวัด (เช่น Insulation Tester: Fluke 1507 S/N ...)', 'area')}${fi('rm.a', 'Remarks / Comment (หลังซ่อม)', 'area')}</div>
-  <div class="card"><h3>ผู้ลงนาม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${[['t','Tested by'],['i','Inspected by'],['p','Approved by']].map(([k, l]) => fi('sg.' + k, l) + fi('sg.' + k + 'd', l + ' วันที่', 'date')).join('')}</div></div>
+  <div class="card"><h3>ผู้ลงนาม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${[['t', 'Tested by'], ['i', 'Inspected by'], ['p', 'Approved by']].map(([k, l]) => `<div>${fi('sg.' + k, l)}${fi('sg.' + k + 'd', l + ' วันที่', 'date')}<label>ลายเซ็น (เซ็นบนหน้าจอ)</label><canvas data-pad="sg.${k}.img" width="300" height="100" style="width:100%;max-width:300px;height:100px;border:1px solid var(--line);border-radius:6px;background:#fff;touch-action:none"></canvas><button class="btn" type="button" data-padx="sg.${k}.img" style="margin-top:4px">ล้างลายเซ็น</button></div>`).join('')}</div></div>
   ${photoCard()}
   <div class="row"><button class="btn p" id="wsave">บันทึกใบงานลง Google Sheet</button></div>
-  <div class="card noprint"><h3>พิมพ์เอกสาร</h3><p class="mute" style="margin:0 0 8px">ปุ่มนี้ใช้ดูตัวอย่างและพิมพ์ หรือส่งออกเป็น PDF เท่านั้น ไม่ได้บันทึกข้อมูล</p><button class="btn" data-wp="${e(W.id)}">ดูตัวอย่าง / พิมพ์ / PDF</button></div>`;
+  <div class="card noprint"><h3>พิมพ์ / ดาวน์โหลดเอกสาร</h3><p class="mute" id="wnote" style="margin:0 0 8px"></p><div class="row" style="margin:0"><button class="btn" type="button" data-wp="${e(W.id)}" data-needsave disabled>ดูตัวอย่าง / พิมพ์</button><button class="btn" type="button" data-wd="${e(W.id)}" data-needsave disabled>ดาวน์โหลด PDF</button></div></div>`;
 }
-function collect() {
+function peek() {
   const d = { ...W.d };
   document.querySelectorAll('[data-p]').forEach(i => { const v = i.value.trim(); if (v) d[i.dataset.p] = v; else delete d[i.dataset.p]; });
-  W.d = d; W.ty = $('#wty').value; W.st = $('#wst').value; return W;
+  return { ty: $('#wty').value, st: $('#wst').value, d };
 }
-const wrec = () => ({ id: W.id, k: W.k, ty: W.ty, st: W.st, d: W.d });
+function collect() { const p = peek(); W.d = p.d; W.ty = p.ty; W.st = p.st; return W; }
+const canon = x => JSON.stringify([x.ty, x.st, Object.keys(x.d).sort().map(k => [k, String(x.d[k])])]);
+function woClean() { const o = WOS.find(x => x.id === W.id); return !!o && !o._q && !(W.pend || []).length && canon(peek()) === canon(o); }
+function updWoBtns() {
+  if (R !== 'wo') return;
+  const ok = woClean();
+  document.querySelectorAll('[data-needsave]').forEach(b => { b.disabled = !ok; });
+  const n = $('#wnote'); if (n) n.textContent = ok ? 'บันทึกลง Google Sheet แล้ว พิมพ์หรือดาวน์โหลดได้' : 'ปุ่มนี้ใช้ได้หลังกด "บันทึกใบงานลง Google Sheet" (ถ้ามีการแก้ไขหลังบันทึก ต้องบันทึกใหม่อีกครั้ง)';
+}
+function initPads() {
+  document.querySelectorAll('canvas[data-pad]').forEach(c => {
+    const k = c.dataset.pad, x = c.getContext('2d'); if (!x) return;
+    x.lineWidth = 2; x.lineCap = 'round'; x.strokeStyle = '#000';
+    const src = W && W.d && W.d[k];
+    if (/^data:image\/png/.test(src || '')) { const i = new Image(); i.onload = () => x.drawImage(i, 0, 0, c.width, c.height); i.src = src; }
+    let dn = 0; const pt = ev => { const r = c.getBoundingClientRect(); return [(ev.clientX - r.left) * c.width / r.width, (ev.clientY - r.top) * c.height / r.height]; };
+    c.onpointerdown = ev => { dn = 1; c.setPointerCapture(ev.pointerId); const [a, b] = pt(ev); x.beginPath(); x.moveTo(a, b); x.lineTo(a + .1, b + .1); x.stroke(); ev.preventDefault(); };
+    c.onpointermove = ev => { if (!dn) return; const [a, b] = pt(ev); x.lineTo(a, b); x.stroke(); };
+    const end = () => { if (!dn) return; dn = 0; W.d = { ...W.d, [k]: c.toDataURL('image/png') }; updWoBtns(); };
+    c.onpointerup = end; c.onpointercancel = end;
+  });
+}
+async function pdfOf(w) {
+  if (!window.html2canvas || !window.jspdf) { await dlg('สร้าง PDF ไม่ได้', 'โหลดตัวสร้าง PDF ไม่สำเร็จ (ต้องมีอินเทอร์เน็ต) ลองรีเฟรชหน้า', { cancel: 0 }); return; }
+  const keep = W; W = w; const html = woPrint(); W = keep;
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff';
+  host.innerHTML = html; document.body.appendChild(host); host.querySelectorAll('.noprint').forEach(x => x.remove());
+  try {
+    await Promise.all([...host.querySelectorAll('img[data-photo]')].map(async i => { const id = i.dataset.photo; PC[id] = PC[id] || gs('getPhoto', id); i.src = await PC[id]; await i.decode().catch(() => {}); }));
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }); let first = 1;
+    for (const pg of host.querySelectorAll('.pv > div')) {
+      const c = await html2canvas(pg, { scale: 2, backgroundColor: '#fff' });
+      const h = c.height * 210 / c.width, img = c.toDataURL('image/jpeg', .92);
+      for (let y = 0; y < h - 1; y += 297) { if (!first) pdf.addPage(); first = 0; pdf.addImage(img, 'JPEG', 0, -y, 210, h); }
+    }
+    pdf.save(`InspectionSheet_${w.k}_${w.d.woNo || w.id}.pdf`.replace(/[^\w.\-]+/g, '_'));
+  } catch (x) { await dlg('สร้าง PDF ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
+  finally { host.remove(); }
+}
+['input', 'change'].forEach(t => document.addEventListener(t, () => updWoBtns()));
+const wrec = () => ({ id: W.id, k: W.k, ty: W.ty, st: W.st, d: JSON.parse(JSON.stringify(W.d)) });
 async function woSave() {
   collect();
-  if (!await dlg('ยืนยันการบันทึกใบงาน', `${e(byK[W.k].n)}<br>ประเภท ${e(W.ty)} · ${W.st === 'closed' ? 'ปิดงาน' : 'เปิดงาน'}`)) return;
+  const np = W.pend.length;
+  if (!await dlg('ยืนยันการบันทึกใบงาน', `${e(byK[W.k].n)}<br>ประเภท ${e(W.ty)} · ${W.st === 'closed' ? 'ปิดงาน' : 'เปิดงาน'}${np ? `<br>รูปใหม่ ${np} รูป` : ''}`)) return;
   try {
-    const st = await send('saveWO', [wrec()]); W.saved = 1;
-    const i = WOS.findIndex(x => x.id === W.id); if (i < 0) WOS.push(wrec()); else WOS[i] = wrec();
-    await dlg('บันทึกแล้ว', st === 'queued' ? 'เก็บไว้ในเครื่อง รอส่งเมื่อมีสัญญาณ' : 'บันทึกใบงานเรียบร้อย', { cancel: 0 });
+    let st = 'ok';
+    while (W.pend.length) {
+      const p = W.pend[0];
+      if (await send('savePhoto', [{ k: W.k, t: 'wo:' + W.id + ':' + p.n, data: p.data, lat: null, lng: null }]) === 'queued') st = 'queued';
+      W.pend.shift();
+    }
+    if (await send('saveWO', [wrec()]) === 'queued') st = 'queued';
+    const rec = wrec(); if (st === 'queued') rec._q = 1;
+    const i = WOS.findIndex(x => x.id === W.id); if (i < 0) WOS.push(rec); else WOS[i] = rec;
+    await dlg('บันทึกแล้ว', st === 'queued' ? 'ไม่มีสัญญาณ เก็บไว้ในเครื่องแล้ว ปุ่มพิมพ์/ดาวน์โหลดจะใช้ได้เมื่อส่งลง Google Sheet สำเร็จ' : 'บันทึกใบงานลง Google Sheet เรียบร้อย', { cancel: 0 });
     if (st === 'ok') await load(); draw();
   } catch (x) { await dlg('บันทึกไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
 }
+const sigImg = s => /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(s || '') ? `<img src="${s}" style="height:42px;display:block" alt="">` : '<br><br>';
 function woPrint() {
   const w = W, m = byK[w.k] || {}, d = w.d, V = k => d[k] === undefined || d[k] === '' ? '-' : e(d[k]), x = v => v == null || v === '' ? '-' : e(v);
   const T = (r, c = '') => `<table class="${c}">${r}</table>`, tr = a => `<tr>${a.join('')}</tr>`, th = s => `<th>${s}</th>`, td = s => `<td>${s}</td>`;
@@ -628,9 +680,9 @@ function woPrint() {
   const rp = k => V('rp.' + k);
   const rpT = T(tr([td('Rewinding: ' + rp('rew')), td('Bearing NDE: ' + rp('bn')), td('Bearing DE: ' + rp('bd')), td(`V-Seal: ${rp('vs')} · Oil seal: ${rp('os')} · Other: ${rp('ot')}`)]) + tr([td(`Shaft Ø NDE/DE: ${rp('shn')} / ${rp('shd')} mm`), td(`Housing Ø NDE/DE: ${rp('hon')} / ${rp('hod')} mm`), td(''), td('')]));
   const pts = T(tr([th('No'), th('รายการ'), th('จำนวน'), th('Part No.'), th('ราคา/หน่วย')]) + (d.parts || '').split('\n').filter(l => l.trim()).map((l, i) => tr([td(i + 1), ...l.split('|').map(c => td(e(c.trim())))])).join(''));
-  const sg = T(tr([['t','Tested by'],['i','Inspected by'],['p','Approved by']].map(([k, l]) => td(`${l}<br><br><b>${V('sg.' + k)}</b><br>Date ${fd(d['sg.' + k + 'd'])}`))));
+  const sg = T(tr([['t','Tested by'],['i','Inspected by'],['p','Approved by']].map(([k, l]) => td(`${sigImg(d['sg.' + k + '.img'])}${l}<br><b>${V('sg.' + k)}</b><br>Date ${fd(d['sg.' + k + 'd'])}`))));
   const n = +d.pc || 0, pf = Array.from({ length: n }, (_, i) => i).filter(i => PH[w.k + '|wo:' + w.id + ':' + i]).map(i => `<figure><img data-photo="${e(PH[w.k + '|wo:' + w.id + ':' + i].id)}" style="width:100%" alt=""><figcaption>${e(d['cap.' + i] || '')}</figcaption></figure>`).join('');
-  return `<div class="row noprint"><button class="btn" data-back>‹ กลับ</button><button class="btn p" id="doprint">พิมพ์ / PDF</button></div>${dirtyNote(w)}
+  return `<div class="row noprint"><button class="btn" data-back>‹ กลับ</button><button class="btn p" id="doprint">พิมพ์</button><button class="btn" data-wd="${e(w.id)}">ดาวน์โหลด PDF</button></div>
   <div class="pv"><div class="pb">${hd(1)}<b>EQUIPMENT NAMEPLATE DESCRIPTION</b>${npT}<b>1. OPERATION TEST (BEFORE)</b>${op('b')}<b>2. ELECTRICAL MEASURING AND TEST</b><div class="g2">${ir('b')}${wr('b')}</div><b>3. INSPECTION</b>${insT}<b>Remarks:</b><p>${V('rm.b')}</p>${sg}<small>ISO FM01/E45S001</small></div>
   <div>${hd(2)}<b>4. ELECTRICAL MEASURING AND TEST (AFTER)</b><div class="g2">${ir('a')}${wr('a')}</div><b>5. OPERATION TEST (AFTER)</b>${op('a')}<b>Measuring device:</b><p>${V('dev')}</p><b>Replacement and Repair Relevant Data</b>${rpT}<b>SPARE PART</b>${pts}<b>Remarks / Comment:</b><p>${V('rm.a')}</p><div class="pf">${pf}</div>${sg}<small>ISO FM01/E45S001</small></div></div>`;
 }
@@ -648,18 +700,24 @@ document.addEventListener('click', async ev => {
   const wb = ev.target.closest('[data-wo]');
   if (wb) {
     const [k, id] = wb.dataset.wo.split('|');
-    if (id) { W = JSON.parse(JSON.stringify(WOS.find(x => x.id === id))); W.saved = 1; }
+    if (id) { W = JSON.parse(JSON.stringify(WOS.find(x => x.id === id))); W.saved = 1; W.pend = []; }
     else {
       const t = await dlg('เปิดใบงานใหม่', `<label>ประเภทงาน<select id="nty">${WT.map(x => `<option>${x}</option>`).join('')}</select></label>`, { ok: 'เปิดใบงาน', get: d => d.querySelector('#nty').value });
-      if (!t) return; W = { id: 'WO' + Date.now().toString(36), k, ty: t, st: 'open', d: { from: todayS() } };
+      if (!t) return; W = { id: 'WO' + Date.now().toString(36), k, ty: t, st: 'open', d: { from: todayS() }, pend: [] };
     }
     stk.push(R); R = 'wo'; window.scrollTo(0, 0); draw(); return;
   }
   const wp = ev.target.closest('[data-wp]');
   if (wp) {
-    if (R === 'wo') collect(); else { W = JSON.parse(JSON.stringify(WOS.find(y => y.id === wp.dataset.wp))); W.saved = 1; }
+    if (R === 'wo') collect(); else { W = JSON.parse(JSON.stringify(WOS.find(y => y.id === wp.dataset.wp))); W.saved = 1; W.pend = []; }
     stk.push(R); R = 'pr'; window.scrollTo(0, 0); draw(); return;
   }
+  const wd = ev.target.closest('[data-wd]');
+  if (wd) { if (R === 'wo') collect(); pdfOf(R === 'wo' || R === 'pr' ? W : WOS.find(y => y.id === wd.dataset.wd)); return; }
+  const px = ev.target.closest('[data-padx]');
+  if (px) { collect(); const d = { ...W.d }; delete d[px.dataset.padx]; W.d = d; draw(); return; }
+  const wx = ev.target.closest('[data-wpx]');
+  if (wx) { collect(); const n = +wx.dataset.wpx; W.pend = W.pend.filter(p => p.n !== n); const d = { ...W.d }; delete d['cap.' + n]; W.d = d; draw(); return; }
   if (ev.target.closest('#wsave')) woSave();
   if (ev.target.closest('#doprint')) window.print();
 });
@@ -670,11 +728,8 @@ document.addEventListener('change', async ev => {
   const cap = await dlg('คำอธิบายรูป', `<img src="${data}" style="width:100%;border-radius:8px"><label>คำอธิบาย<input id="cp"></label>`, { get: d => d.querySelector('#cp').value.trim() });
   t.value = ''; if (cap === false) return;
   collect(); const n = +W.d.pc || 0;
-  try {
-    await send('savePhoto', [{ k: W.k, t: 'wo:' + W.id + ':' + n, data, lat: null, lng: null }]);
-    W.d.pc = n + 1; if (cap) W.d['cap.' + n] = cap;
-    await send('saveWO', [wrec()]); await load(); draw();
-  } catch (x) { await dlg('เพิ่มรูปไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
+  W.pend.push({ n, data }); W.d = { ...W.d, pc: n + 1 }; if (cap) W.d['cap.' + n] = cap;
+  draw();
 });
 
 init();
