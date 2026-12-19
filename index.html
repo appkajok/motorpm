@@ -171,6 +171,7 @@ a{color:var(--acc2)}
 .pv tr:nth-child(even) td{background:#fff !important}
 .pv b,.pv strong,.pv p,.pv small,.pv figcaption{color:#000 !important}
 .pv .pf img{background:#fff !important}
+
 /* ปุ่มสลับธีม */
 #themeBtn{
   display:inline-flex;align-items:center;justify-content:center;
@@ -222,10 +223,9 @@ a{color:var(--acc2)}
 .bi-scroll{max-height:360px;overflow:auto}
 .bi-tbl th{position:sticky;top:0;z-index:1}
 .bi-num{text-align:right;font-variant-numeric:tabular-nums}
-.bi-tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:600;background:var(--acc-soft);color:var(--acc)}
-.bi-tag.w{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
-.bi-tag.b{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
-.bi-tag.g{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+
+/* ===== ฟิลด์หัวใบงาน ===== */
+.wo-head{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
 
 @media print{
   @page{size:A4;margin:9mm}
@@ -693,7 +693,13 @@ function mon() {
   }
   return `<h2>การตรวจรายเดือน (กดเดือนเพื่อดูรายชื่อ)</h2><div class="row"><label style="max-width:200px">ปี<select data-dy>${ys.map(y => `<option value="${y}" ${y === DY ? 'selected' : ''}>${y + 543}</option>`).join('')}</select></label></div><div class="card w"><table>${cnt.map((c, i) => `<tr data-dm="${i + 1}" style="cursor:pointer;${DM === i + 1 ? 'background:var(--acc-soft)' : ''}"><td>${MN[i]}</td><td>${c}/${M.length}</td><td style="width:55%"><div class="bar"><i style="width:${M.length ? c / M.length * 100 : 0}%"></i></div></td></tr>`).join('')}</table></div>${det}`;
 }
-// ===== ใบงานซ่อม / Inspection Sheet (MO MI YI CM ...) =====
+
+// ===== ใบงานซ่อม / Inspection Sheet =====
+const WO_HEAD_DEFAULTS = {
+  div:  'ELECTRICAL MAINTENANCE DIVISION',
+  dept: 'กบรน-ฟ.',
+  sect: 'หบฟน-ฟ.'
+};
 const shrink = f => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { const k = Math.min(1, 1280 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = i.width * k; c.height = i.height * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .75)); }; i.onerror = no; i.src = u; });
 let WOS = [], W = null;
 const WT = ['MO','MI','YI','CM','CI','WI','RE-W'];
@@ -730,7 +736,13 @@ function photoCard() {
 }
 function woForm() {
   const m = byK[W.k] || {};
+  const H = WO_HEAD_DEFAULTS;
   return `<div class="row"><button class="btn" data-back>‹ กลับ</button></div><h2 style="margin-top:0">ใบงานซ่อม ${e(m.n)} <span class="mute">${e(W.k)}</span></h2>
+  <div class="card"><h3>หัวใบงาน (ปรากฏบนเอกสารพิมพ์/PDF)</h3><div class="wo-head">
+    ${fi('div', 'Division', '')}
+    ${fi('dept', 'Department', '')}
+    ${fi('sect', 'Section', '')}
+  </div><p class="mute" style="margin:6px 0 0">เว้นว่าง = ใช้ค่าเริ่มต้น (${e(H.div)} / ${e(H.dept)} / ${e(H.sect)})</p></div>
   <div class="card"><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><label>ประเภทงาน<select id="wty">${WT.map(t => `<option ${t === W.ty ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>สถานะ<select id="wst"><option value="open" ${W.st !== 'closed' ? 'selected' : ''}>เปิดงาน</option><option value="closed" ${W.st === 'closed' ? 'selected' : ''}>ปิดงาน</option></select></label>${fi('jobNo', 'Job No.')}${fi('woNo', 'WO No.')}${fi('idNo', 'ID No.')}${fi('from', 'วันเริ่ม', 'date')}${fi('to', 'ถึงวันที่', 'date')}</div></div>
   <div class="card"><h3>Nameplate เพิ่มเติม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${[['freq','Freq Hz'],['pole','Pole'],['sf','SF'],['trise','Temp. rise'],['amb','Amb. temp'],['seal','Seal type/no.'],['inst','Installation','sel:,Horizontal,Vertical'],['conn','Winding connection','sel:,Star,Delta'],['rot','Rotating','sel:,CW,CCW']].map(a => fi('np.' + a[0], a[1], a[2])).join('')}</div><p class="mute">kW, V, A, รอบ, ผู้ผลิต, รุ่น, bearing ดึงจากทะเบียนมอเตอร์ ถ้าไม่ถูกต้องให้แก้ที่ทะเบียนก่อน</p></div>
   ${wstage('b', 'ก่อนซ่อม (Before)')}
@@ -820,7 +832,11 @@ const sigImg = s => /^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(s ||
 function woPrint() {
   const w = W, m = byK[w.k] || {}, d = w.d, V = k => d[k] === undefined || d[k] === '' ? '-' : e(d[k]), x = v => v == null || v === '' ? '-' : e(v);
   const T = (r, c = '') => `<table class="${c}">${r}</table>`, tr = a => `<tr>${a.join('')}</tr>`, th = s => `<th>${s}</th>`, td = s => `<td>${s}</td>`;
-  const hd = pg => `<table><tr><td rowspan="3" style="width:28%"><b>ELECTRICAL MAINTENANCE DIVISION</b><br>Department: กบรน-ฟ.<br>Section: หบฟน-ฟ.</td><td rowspan="3" style="text-align:center"><b>INSPECTION SHEET</b><br>3-PHASE LOW VOLTAGE MOTOR<br>${pg === 1 ? 'BEFORE' : 'AFTER'} OVERHAUL</td><td>Date ${fd(d.from)} To ${fd(d.to)}</td></tr><tr><td>Job ${V('jobNo')} · ID ${V('idNo')}<br>WO ${V('woNo')}</td></tr><tr><td>Type: ${WT.map(t => (w.ty === t ? '☑ ' : '☐ ') + t).join(' ')}<br>Page ${pg}/2</td></tr></table>`;
+  const HD = WO_HEAD_DEFAULTS;
+  const hDiv  = (d.div  && String(d.div).trim())  || HD.div;
+  const hDept = (d.dept && String(d.dept).trim()) || HD.dept;
+  const hSect = (d.sect && String(d.sect).trim()) || HD.sect;
+  const hd = pg => `<table><tr><td rowspan="3" style="width:28%"><b>${e(hDiv)}</b><br>Department: ${e(hDept)}<br>Section: ${e(hSect)}</td><td rowspan="3" style="text-align:center"><b>INSPECTION SHEET</b><br>3-PHASE LOW VOLTAGE MOTOR<br>${pg === 1 ? 'BEFORE' : 'AFTER'} OVERHAUL</td><td>Date ${fd(d.from)} To ${fd(d.to)}</td></tr><tr><td>Job ${V('jobNo')} · ID ${V('idNo')}<br>WO ${V('woNo')}</td></tr><tr><td>Type: ${WT.map(t => (w.ty === t ? '☑ ' : '☐ ') + t).join(' ')}<br>Page ${pg}/2</td></tr></table>`;
   const NP = [['KKS',m.k],['Equipment',m.n],['Location',m.loc],['Power kW',m.kw],['Volt',m.v],['Current A',m.a],['Freq Hz',d['np.freq']],['Speed rpm',m.rpm],['Pole',d['np.pole']],['Manufacturer',m.ven],['Model',m.mod],['Frame',m.fr],['Insul. class',m.ins],['IP',m.ip],['PF',m.pf],['SF',d['np.sf']],['Serial No.',m.sn],['Amb. temp',d['np.amb']],['Temp. rise',d['np.trise']],['NDE Brg',m.bnd],['DE Brg',m.bde],['Seal',d['np.seal']],['Installation',d['np.inst']],['Connection',d['np.conn']],['Rotation',d['np.rot']]];
   const npT = T(Array.from({ length: Math.ceil(NP.length / 3) }, (_, r) => tr(NP.slice(r * 3, r * 3 + 3).map(([l, v]) => td(`<b>${l}</b>: ${x(v)}`)))).join(''));
   const op = s => `<div class="w">${T(tr([th('Test'), th('Date'), ...OPF.map(([, l]) => th(l))]) + [['nl','No-Load'],['ol','On-Load']].map(([t, l]) => tr([td(l), td(V(`${s}.${t}.date`)), ...OPF.map(([k]) => td(V(`${s}.${t}.${k}`)))])).join(''), 'sm')}</div>`;
@@ -906,7 +922,6 @@ let BI_CACHE = null;
 
 function biInvalidate(){ BI_CACHE = null; }
 
-/* ---------- helper ---------- */
 const biFdShort = d => d ? new Date(d + 'T00:00').toLocaleDateString('th-TH', { day:'numeric', month:'short' }) : '-';
 const biPct = (a,b) => b ? Math.round(a/b*100) : 0;
 function biNum(v, d){
@@ -1217,7 +1232,6 @@ function biTabCompare(){
     </tr>`;
   }).join('') || '<tr><td colspan="10" class="mute">ไม่มีข้อมูล</td></tr>';
   const top = list.slice(0, 8);
-  /* ใช้ biBarH (แนวนอน) แทน เพื่อแสดง KKS เต็ม อ่านง่าย */
   const bar = (fn, col) => {
     const data = top.map(m => {
       const r = last[m.k] || {};
@@ -1318,7 +1332,6 @@ function biTabQuality(){
     </div>`;
 }
 
-/* ---------- หน้า BI หลัก ---------- */
 function bi(){
   const tabHtml = BI_TABS.map(([k, l]) =>
     `<button type="button" data-bi-tab="${k}" class="${BI_TAB === k ? 'on' : ''}">${l}</button>`
@@ -1336,7 +1349,6 @@ function bi(){
   `;
 }
 
-/* event handlers ของ BI */
 document.addEventListener('click', ev => {
   const tb = ev.target.closest('[data-bi-tab]');
   if (tb) { BI_TAB = tb.dataset.biTab; draw(); return; }
@@ -1364,7 +1376,6 @@ document.addEventListener('keydown', ev => {
   }
 });
 
-// เริ่มระบบ
 init();
 </script>
 </body>
