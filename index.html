@@ -23,7 +23,6 @@
   --radius:14px;
   --radius-sm:10px;
 }
-/* Dark mode: ใช้ได้ทั้งจากการตั้งระบบ และจากการกดปุ่ม (data-theme=dark) */
 @media(prefers-color-scheme:dark){
   :root:not([data-theme=light]){
     --bg:#0b171b;
@@ -182,6 +181,52 @@ a{color:var(--acc2)}
 }
 #themeBtn:hover{border-color:var(--acc);color:var(--acc)}
 
+/* ===== BI Dashboard ===== */
+.bi-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.bi-tabs button{
+  padding:9px 16px;border-radius:999px;border:1px solid var(--line);
+  background:var(--card);color:var(--mute);font:inherit;font-weight:500;font-size:13.5px;
+  cursor:pointer;transition:all .16s ease;min-height:38px;
+}
+.bi-tabs button:hover{border-color:var(--acc);color:var(--acc)}
+.bi-tabs button.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(13,148,136,.25)}
+.bi-grid{display:grid;gap:14px}
+.bi-grid.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.bi-grid.three{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.bi-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.bi-card h3{margin-bottom:10px}
+.bi-kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.bi-kpi div{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 16px;box-shadow:var(--shadow);border-left:4px solid var(--acc);
+}
+.bi-kpi div.warn{border-left-color:var(--warn)}
+.bi-kpi div.bad{border-left-color:var(--bad)}
+.bi-kpi div.ok{border-left-color:var(--ok)}
+.bi-kpi div.acc2{border-left-color:var(--acc2)}
+.bi-kpi b{display:block;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.bi-kpi span{color:var(--mute);font-size:12.5px}
+.bi-svg{width:100%;height:auto;display:block}
+.bi-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;color:var(--mute)}
+.bi-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.bi-empty{padding:24px;text-align:center;color:var(--mute);font-size:13.5px}
+.bi-pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.bi-pick button{
+  padding:6px 12px;border-radius:999px;border:1px solid var(--line);
+  background:var(--bg);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;
+  transition:all .14s ease;
+}
+.bi-pick button:hover{border-color:var(--acc);color:var(--acc)}
+.bi-pick button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.bi-pick button.dis{opacity:.4;cursor:not-allowed}
+.bi-scroll{max-height:360px;overflow:auto}
+.bi-tbl th{position:sticky;top:0;z-index:1}
+.bi-num{text-align:right;font-variant-numeric:tabular-nums}
+.bi-tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:600;background:var(--acc-soft);color:var(--acc)}
+.bi-tag.w{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.bi-tag.b{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.bi-tag.g{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+
 @media print{
   @page{size:A4;margin:9mm}
   nav,#qb,.noprint,.ov{display:none!important}
@@ -201,6 +246,7 @@ a{color:var(--acc2)}
   nav a{flex:1;text-align:center;padding:8px 2px;font-size:11.5px;border-radius:10px}
   main,#qb{padding:12px}
   .row>*{min-width:100%}.row .btn{width:100%}.g{grid-template-columns:repeat(2,1fr)}
+  .bi-tabs button{padding:8px 12px;font-size:12.5px}
 }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -209,6 +255,7 @@ a{color:var(--acc2)}
 <body>
 <nav>
   <b>PM Motor 1E</b>
+  <a data-go="bi" data-r="bi">BI</a>
   <a data-go="dash" data-r="dash">ภาพรวม</a>
   <a data-go="list" data-r="list">แผน PM</a>
   <a data-go="reg" data-r="reg">ทะเบียนมอเตอร์</a>
@@ -285,7 +332,7 @@ const mx = a => { const x = (a || []).filter(v => v != null); return x.length ? 
 const fd = d => d ? new Date(d + 'T00:00').toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'numeric' }) : '-';
 const f1 = v => v == null ? '-' : (Math.round(v * 10) / 10).toString();
 let ALL = [], M = [], byK = {}, H = [], P = [], A = [], by = {}, last = {}, loaded = 0, err = '', q = '', fq = '';
-let MS = [], PH = {}, PC = {}, E = '', busy = 0, R = 'dash'; const stk = []; const route = () => R;
+let MS = [], PH = {}, PC = {}, E = '', busy = 0, R = 'bi'; const stk = []; const route = () => R;
 const chips = ['ปกติ','เฝ้าระวัง','เกินเกณฑ์'];
 const chip = l => `<span class="chip l${l}">${chips[l]}</span>`;
 
@@ -306,6 +353,7 @@ function rebuild() {
   A = [...mp.values()].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   by = {}; last = {};
   A.forEach(r => { enrich(r); (by[r.k] = by[r.k] || []).push(r); last[r.k] = r; });
+  if (typeof biInvalidate === 'function') biInvalidate();
 }
 
 
@@ -316,7 +364,7 @@ function draw() {
   if (!getApi()) { app.innerHTML = h + '<div class="msg">ไม่พบลิงก์ API ในไฟล์ index.html</div>'; return; }
   if (!loaded && !err) { app.innerHTML = h + '<p class="mute">กำลังโหลดข้อมูล…</p>'; return; }
   if (!ALL.length) { app.innerHTML = h + '<div class="card">ยังไม่มีข้อมูลมอเตอร์ในระบบ</div>'; return; }
-  app.innerHTML = h + (r === 'wo' ? woForm() : r === 'pr' ? woPrint() : r === 'edit' ? edit(byK[E]) : byK[r] ? detail(byK[r]) : r === 'list' ? list() : r === 'reg' ? reg() : r === 'new' ? form() : dash());
+  app.innerHTML = h + (r === 'bi' ? bi() : r === 'wo' ? woForm() : r === 'pr' ? woPrint() : r === 'edit' ? edit(byK[E]) : byK[r] ? detail(byK[r]) : r === 'list' ? list() : r === 'reg' ? reg() : r === 'new' ? form() : dash());
   if (r === 'list') rows();
   if (r === 'reg') regRows();
   loadPhotos(); initPads(); updWoBtns();
@@ -338,7 +386,7 @@ document.addEventListener('click', async ev => {
   if (ev.target.closest('#saveApi')) {
     const u = $('#apiUrl').value.trim();
     if (!u) return dlg('ข้อมูลไม่ครบ', 'กรุณาวาง URL ของ Web App', { cancel: 0 });
-    setApi(u); err = ''; R = 'dash'; await init(); draw(); return;
+    setApi(u); err = ''; R = 'bi'; await init(); draw(); return;
   }
   const dm = ev.target.closest('[data-dm]'); if (dm) { DM = DM === +dm.dataset.dm ? 0 : +dm.dataset.dm; draw(); }
   const pr = ev.target.closest('[data-pre]'); if (pr) window._pre = pr.dataset.pre;
@@ -348,7 +396,7 @@ document.addEventListener('click', async ev => {
   if (ev.target.closest('#esave')) esave();
   if (ev.target.closest('#enext')) enext();
   const g = ev.target.closest('[data-go]'); if (g) { stk.push(route()); R = g.dataset.go; window.scrollTo(0, 0); draw(); }
-  if (ev.target.closest('[data-back]')) { R = stk.pop() || 'dash'; draw(); }
+  if (ev.target.closest('[data-back]')) { R = stk.pop() || 'bi'; draw(); }
   if (ev.target.closest('#save')) save();
   if (ev.target.closest('#fill')) fill();
 });
@@ -842,6 +890,496 @@ document.addEventListener('change', async ev => {
   draw();
 });
 
+// ============================================================
+// ==================== BI DASHBOARD MODULE ===================
+// ============================================================
+const BI_TABS = [
+  ['overview','ภาพรวม'],
+  ['trends','แนวโน้ม'],
+  ['compare','เปรียบเทียบ'],
+  ['maint','ซ่อมบำรุง'],
+  ['quality','คุณภาพข้อมูล']
+];
+let BI_TAB = 'overview';
+const BI_PICK = new Set();      // มอเตอร์ที่เลือกในแท็บแนวโน้ม/เปรียบเทียบ
+let BI_METRIC = 'vib';          // ตัวชี้วัดในแท็บแนวโน้ม
+let BI_CACHE = null;
+
+function biInvalidate(){ BI_CACHE = null; }
+
+/* ---------- helper ---------- */
+const biFdShort = d => d ? new Date(d + 'T00:00').toLocaleDateString('th-TH', { day:'numeric', month:'short' }) : '-';
+const biPct = (a,b) => b ? Math.round(a/b*100) : 0;
+const biNumFmt = v => v == null || isNaN(v) ? '-' : (Math.round(v*10)/10).toString();
+
+/* คำนวณสถิติทั้งหมดครั้งเดียว แล้ว cache */
+function biData(){
+  if (BI_CACHE) return BI_CACHE;
+  const yr = new Date().getFullYear() + '';
+  const L = M.map(m => ({ m, r: last[m.k] || null }));
+  const state = { ok:0, warn:0, bad:0, none:0 };
+  L.forEach(x => {
+    if (!x.r) state.none++;
+    else if (x.r.lvl === 2) state.bad++;
+    else if (x.r.lvl === 1) state.warn++;
+    else state.ok++;
+  });
+  // compliance รายเดือน
+  const inMonth = (m, y, mo) => (by[m.k] || []).filter(r => r.d.slice(0,4) === y && +r.d.slice(5,7) === mo);
+  const monthCnt = Array.from({length:12}, (_, i) => M.filter(m => inMonth(m, yr, i+1).length).length);
+  // มอเตอร์ที่เกินเกณฑ์ซ้ำ (>=2 ครั้ง)
+  const repeatBad = L.filter(x => {
+    const h = by[x.m.k] || [];
+    return h.filter(r => r.lvl >= 1).length >= 2;
+  }).sort((a,b) => {
+    const ca = (by[a.m.k]||[]).filter(r => r.lvl >= 1).length;
+    const cb = (by[b.m.k]||[]).filter(r => r.lvl >= 1).length;
+    return cb - ca;
+  }).slice(0, 10);
+  // Top 10 เสี่ยง (lvl สูงสุดก่อน, แล้ว count เกินเกณฑ์)
+  const riskScore = x => (x.r ? x.r.lvl * 10 : 0) + (by[x.m.k]||[]).filter(r => r.lvl >= 1).length;
+  const topRisk = [...L].filter(x => x.r && x.r.lvl > 0)
+    .sort((a,b) => riskScore(b) - riskScore(a)).slice(0, 10);
+  // สรุปซ่อม
+  const maintByMonth = Array.from({length:12}, () => 0);
+  const maintByType = {};
+  let downH = 0;
+  MS.forEach(x => {
+    if (x.d && x.d.slice(0,4) === yr) {
+      const mo = +x.d.slice(5,7);
+      if (mo >= 1 && mo <= 12) maintByMonth[mo-1]++;
+    }
+    maintByType[x.t] = (maintByType[x.t] || 0) + 1;
+    downH += (+x.h || 0);
+  });
+  const maintByMotor = {};
+  MS.forEach(x => { maintByMotor[x.k] = (maintByMotor[x.k] || 0) + 1; });
+  const topMaint = Object.entries(maintByMotor).map(([k,c]) => ({m: byK[k], c}))
+    .filter(x => x.m).sort((a,b) => b.c - a.c).slice(0, 10);
+  // คุณภาพข้อมูล
+  const byLoc = {};
+  ALL.forEach(m => {
+    const k = m.loc || '(ไม่ระบุ)';
+    byLoc[k] = byLoc[k] || { total:0, full:0, never:0 };
+    byLoc[k].total++;
+    if (comp(m) === 100) byLoc[k].full++;
+    if (!last[m.k]) byLoc[k].never++;
+  });
+  const locArr = Object.entries(byLoc).map(([k,v]) => ({ loc:k, ...v })).sort((a,b) => b.total - a.total);
+  const incomplete = ALL.filter(m => comp(m) < 100).sort((a,b) => comp(a) - comp(b));
+  const neverChecked = M.filter(m => !last[m.k]);
+
+  BI_CACHE = {
+    yr, L, state, monthCnt, topRisk, repeatBad,
+    maintByMonth, maintByType, downH, topMaint,
+    locArr, incomplete, neverChecked
+  };
+  return BI_CACHE;
+}
+
+/* ---------- กราฟ SVG เล็กๆ ---------- */
+function biBarChart(data, opts = {}){
+  const w = opts.w || 320, h = opts.h || 140, pad = 26;
+  const max = Math.max(1, ...data.map(d => d.v));
+  const bw = (w - pad*2) / Math.max(1, data.length) * 0.7;
+  const gap = (w - pad*2) / Math.max(1, data.length) * 0.3;
+  const bars = data.map((d, i) => {
+    const x = pad + i * (bw + gap);
+    const bh = (d.v / max) * (h - pad - 12);
+    const y = h - pad - bh;
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${d.c || 'var(--acc)'}" rx="3"><title>${d.l}: ${d.v}</title></rect>
+      <text x="${(x + bw/2).toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="middle" font-size="8">${d.l}</text>
+      ${d.v > 0 ? `<text x="${(x + bw/2).toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="600" fill="var(--ink)">${d.v}</text>` : ''}`;
+  }).join('');
+  return `<svg viewBox="0 0 ${w} ${h}" class="bi-svg" role="img"><line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="var(--line)"/>${bars}</svg>`;
+}
+
+function biDonut(items, opts = {}){
+  const total = items.reduce((s,x) => s + x.v, 0) || 1;
+  const r = 50, c = 2 * Math.PI * r;
+  let acc = 0;
+  const segs = items.map(it => {
+    const pct = it.v / total;
+    const len = pct * c;
+    const s = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${it.c}" stroke-width="16"
+      stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}"
+      stroke-dashoffset="${-acc.toFixed(2)}" transform="rotate(-90 60 60)"><title>${it.l}: ${it.v}</title></circle>`;
+    acc += len;
+    return s;
+  }).join('');
+  return `<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+    <svg viewBox="0 0 120 120" style="width:130px;height:130px;flex-shrink:0">
+      <circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--acc-soft)" stroke-width="16"/>
+      ${segs}
+      <text x="60" y="58" text-anchor="middle" font-size="18" font-weight="700" fill="var(--ink)">${total}</text>
+      <text x="60" y="72" text-anchor="middle" font-size="9" fill="var(--mute)">${opts.center || ''}</text>
+    </svg>
+    <div style="flex:1;min-width:140px">
+      ${items.map(it => `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px">
+        <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:${it.c};vertical-align:middle"></i>${it.l}</span>
+        <b>${it.v} <span class="mute" style="font-weight:400">(${Math.round(it.v/total*100)}%)</span></b>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function biLineChart(series, opts = {}){
+  // series: [{ name, color, points: [{x:'YYYY-MM-DD', y:num}] }]
+  const w = opts.w || 560, h = opts.h || 200, padL = 34, padR = 12, padT = 14, padB = 28;
+  const allPts = series.flatMap(s => s.points);
+  if (!allPts.length) return `<div class="bi-empty">ยังไม่มีข้อมูล</div>`;
+  const xs = allPts.map(p => +new Date(p.x));
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const ys = allPts.map(p => p.y).filter(v => v != null);
+  const yMax = Math.max(1, ...ys) * 1.1;
+  const X = v => padL + (v - x0) / Math.max(1, x1 - x0) * (w - padL - padR);
+  const Y = v => h - padB - (v / yMax) * (h - padT - padB);
+  // grid
+  let grid = '';
+  for (let i = 0; i <= 4; i++) {
+    const gy = padT + i * (h - padT - padB) / 4;
+    const val = yMax * (4 - i) / 4;
+    grid += `<line x1="${padL}" y1="${gy}" x2="${w-padR}" y2="${gy}" stroke="var(--line)" stroke-width="1" opacity="0.6"/>
+      <text x="${padL-4}" y="${gy+3}" text-anchor="end" font-size="8">${biNumFmt(val)}</text>`;
+  }
+  // threshold
+  let thr = '';
+  if (opts.warn != null) {
+    const wy = Y(opts.warn);
+    thr += `<line x1="${padL}" y1="${wy}" x2="${w-padR}" y2="${wy}" stroke="var(--warn)" stroke-dasharray="4 3" stroke-width="1"/>
+      <text x="${w-padR}" y="${wy-3}" text-anchor="end" font-size="8" fill="var(--warn)">เฝ้าระวัง ${opts.warn}</text>`;
+  }
+  if (opts.alarm != null) {
+    const ay = Y(opts.alarm);
+    thr += `<line x1="${padL}" y1="${ay}" x2="${w-padR}" y2="${ay}" stroke="var(--bad)" stroke-dasharray="4 3" stroke-width="1"/>
+      <text x="${w-padR}" y="${ay-3}" text-anchor="end" font-size="8" fill="var(--bad)">เกินเกณฑ์ ${opts.alarm}</text>`;
+  }
+  const paths = series.map(s => {
+    const pts = s.points.filter(p => p.y != null).sort((a,b) => +new Date(a.x) - +new Date(b.x));
+    if (!pts.length) return '';
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(+new Date(p.x)).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
+    const dots = pts.map(p => `<circle cx="${X(+new Date(p.x)).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3" fill="${s.color}"><title>${biFdShort(p.x)}: ${biNumFmt(p.y)}</title></circle>`).join('');
+    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"/>${dots}`;
+  }).join('');
+  // x labels
+  const xlabels = `<text x="${padL}" y="${h-8}" font-size="8" text-anchor="start">${biFdShort(new Date(x0).toISOString().slice(0,10))}</text>
+    <text x="${w-padR}" y="${h-8}" font-size="8" text-anchor="end">${biFdShort(new Date(x1).toISOString().slice(0,10))}</text>`;
+  const legend = series.length > 1 ? `<div class="bi-legend">${series.map(s => `<span><i style="background:${s.color}"></i>${e(s.name)}</span>`).join('')}</div>` : '';
+  return `<svg viewBox="0 0 ${w} ${h}" class="bi-svg" role="img">${grid}${thr}${paths}${xlabels}</svg>${legend}`;
+}
+
+function biBarH(data, opts = {}){
+  // data: [{l, v, c}]
+  const max = Math.max(1, ...data.map(d => d.v));
+  return `<div style="display:flex;flex-direction:column;gap:8px">${data.map(d => `
+    <div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px">
+        <span>${e(d.l)}</span><b>${d.v}</b>
+      </div>
+      <div class="bar"><i style="width:${d.v/max*100}%;background:${d.c || 'linear-gradient(90deg,var(--acc),var(--acc2))'}"></i></div>
+    </div>`).join('') || '<div class="bi-empty">ไม่มีข้อมูล</div>'}</div>`;
+}
+
+/* ---------- 5 แท็บ ---------- */
+function biTabOverview(){
+  const d = biData();
+  const kpi = `
+    <div class="bi-kpi">
+      <div><b>${ALL.length}</b><span>มอเตอร์ทั้งหมด</span></div>
+      <div class="acc2"><b>${M.length}</b><span>ในแผน PM</span></div>
+      <div class="ok"><b>${d.state.ok}</b><span>ปกติ</span></div>
+      <div class="warn"><b>${d.state.warn}</b><span>เฝ้าระวัง</span></div>
+      <div class="bad"><b>${d.state.bad}</b><span>เกินเกณฑ์</span></div>
+      <div><b>${d.state.none}</b><span>ยังไม่เคยตรวจ</span></div>
+    </div>`;
+  const monthData = d.monthCnt.map((v, i) => ({
+    l: MN[i], v,
+    c: v >= M.length ? 'var(--ok)' : v > 0 ? 'var(--acc)' : 'var(--line)'
+  }));
+  const donut = biDonut([
+    { l:'ปกติ', v:d.state.ok, c:'var(--ok)' },
+    { l:'เฝ้าระวัง', v:d.state.warn, c:'var(--warn)' },
+    { l:'เกินเกณฑ์', v:d.state.bad, c:'var(--bad)' },
+    { l:'ไม่เคยตรวจ', v:d.state.none, c:'var(--mute)' }
+  ], { center:'ตัว' });
+  const topRows = d.topRisk.map(x => `<tr data-go="${e(x.m.k)}">
+    <td>${e(x.m.k)}</td><td>${e(x.m.n)}</td>
+    <td>${x.r ? chip(x.r.lvl) : ''}</td>
+    <td class="bi-num">${x.r ? f1(x.r.vm) : '-'}</td>
+    <td class="bi-num">${x.r ? f1(x.r.bm) : '-'}</td>
+    <td class="bi-num">${(by[x.m.k]||[]).filter(r => r.lvl >= 1).length}</td>
+  </tr>`).join('') || '<tr><td colspan="6" class="mute">ไม่มีมอเตอร์ที่ต้องติดตาม</td></tr>';
+  const repeatRows = d.repeatBad.map(x => {
+    const h = by[x.m.k] || [];
+    const cnt = h.filter(r => r.lvl >= 1).length;
+    const lastBad = [...h].reverse().find(r => r.lvl >= 1);
+    return `<tr data-go="${e(x.m.k)}">
+      <td>${e(x.m.k)}</td><td>${e(x.m.n)}</td>
+      <td class="bi-num">${cnt} ครั้ง</td>
+      <td>${lastBad ? fd(lastBad.d) : '-'}</td>
+      <td>${lastBad ? e(lastBad.why.join(', ')) : '-'}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" class="mute">ไม่มีมอเตอร์ที่เกินเกณฑ์ซ้ำ</td></tr>';
+  return `
+    ${kpi}
+    <div class="bi-grid two">
+      <div class="bi-card"><h3>Compliance การตรวจรายเดือน (ปี ${+d.yr + 543})</h3>${biBarChart(monthData, { w: 340, h: 150 })}</div>
+      <div class="bi-card"><h3>สัดส่วนสถานะล่าสุด</h3>${donut}</div>
+    </div>
+    <div class="bi-grid two">
+      <div class="bi-card"><h3>Top 10 มอเตอร์เสี่ยง</h3>
+        <div class="w bi-scroll"><table class="bi-tbl"><thead><tr><th>KKS</th><th>ชื่อ</th><th></th><th class="bi-num">Vib</th><th class="bi-num">Bearing</th><th class="bi-num">ครั้งเกิน</th></tr></thead><tbody>${topRows}</tbody></table></div>
+      </div>
+      <div class="bi-card"><h3>เกินเกณฑ์ซ้ำ (≥2 ครั้ง)</h3>
+        <div class="w bi-scroll"><table class="bi-tbl"><thead><tr><th>KKS</th><th>ชื่อ</th><th class="bi-num">รวม</th><th>ล่าสุด</th><th>สาเหตุ</th></tr></thead><tbody>${repeatRows}</tbody></table></div>
+      </div>
+    </div>`;
+}
+
+const BI_METRICS = [
+  ['vib', 'Vibration (mm/s)', 'vm', 'vib'],
+  ['bear', 'Bearing temp (°C)', 'bm', 'bear'],
+  ['wind', 'Winding temp (°C)', 'wm', 'wind'],
+  ['ir', 'IR temp (°C)', 'irm', 'ir'],
+  ['load', 'Load %', 'load', 'load'],
+  ['im', 'กระแส (A)', 'im', null]
+];
+
+function biTabTrends(){
+  const mets = BI_METRICS;
+  if (!BI_PICK.size) {
+    // default: เลือก 3 ตัวที่เสี่ยงสุด
+    const d = biData();
+    d.topRisk.slice(0, 3).forEach(x => BI_PICK.add(x.m.k));
+  }
+  const cur = mets.find(x => x[0] === BI_METRIC) || mets[0];
+  const pickButtons = M.slice(0, 40).map(m => {
+    const on = BI_PICK.has(m.k);
+    const dis = !on && BI_PICK.size >= 5;
+    return `<button type="button" data-bi-pick="${e(m.k)}" class="${on ? 'on' : ''}${dis ? ' dis' : ''}" ${dis ? 'disabled' : ''}>${e(m.k)}</button>`;
+  }).join('') + (M.length > 40 ? `<span class="mute" style="align-self:center;font-size:12px">… และอีก ${M.length - 40} ตัว (พิมพ์ KKS ในช่องด้านล่าง)</span>` : '');
+  // สร้าง series
+  const series = [...BI_PICK].map((k, i) => {
+    const m = byK[k]; if (!m) return null;
+    const h = by[k] || [];
+    const pts = h.map(r => ({ x: r.d, y: r[cur[2]] }));
+    const colors = ['var(--acc)', 'var(--acc2)', 'var(--warn)', 'var(--bad)', 'var(--ok)'];
+    return { name: m.k + ' ' + (m.n || ''), color: colors[i % colors.length], points: pts };
+  }).filter(Boolean);
+  // threshold ของตัวแรก (ถ้ามี)
+  const firstM = [...BI_PICK][0] ? byK[[...BI_PICK][0]] : null;
+  let warn, alarm;
+  if (cur[3] && firstM) {
+    const th = TH(firstM)[cur[3]];
+    warn = th[0]; alarm = th[1];
+  }
+  const picker = `
+    <div class="bi-pick" id="biPick">${pickButtons}</div>
+    <div class="row" style="margin:0 0 12px">
+      <label>เพิ่ม/ลบ KKS (พิมพ์แล้ว Enter)
+        <input id="biAddK" list="biMlist" placeholder="KKS" autocomplete="off">
+      </label>
+      <datalist id="biMlist">${M.map(m => `<option value="${e(m.k)}">${e(m.n)}</option>`).join('')}</datalist>
+      <label>ตัวชี้วัด
+        <select id="biMetric">${mets.map(([k,l]) => `<option value="${k}" ${k === BI_METRIC ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      </label>
+      <button class="btn" type="button" id="biClear">ล้างที่เลือก</button>
+    </div>`;
+  const chart = biLineChart(series, { warn, alarm, w: 620, h: 240 });
+  // ตารางเทียบค่าล่าสุด
+  const rows = [...BI_PICK].map(k => {
+    const m = byK[k]; if (!m) return '';
+    const r = last[k] || {};
+    const th = TH(m);
+    const z = cur[3] ? th[cur[3]] : null;
+    return `<tr data-go="${e(k)}">
+      <td>${e(m.k)}</td><td>${e(m.n || '')}</td>
+      <td>${r.d ? fd(r.d) : '-'}</td>
+      <td class="bi-num"><b>${f1(r[cur[2]])}</b></td>
+      <td class="bi-num">${z ? f1(z[0]) + ' / ' + f1(z[1]) : '-'}</td>
+      <td>${r.d ? chip(r.lvl) : ''}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="mute">เลือกมอเตอร์เพื่อดูแนวโน้ม</td></tr>';
+  return `
+    ${picker}
+    <div class="bi-card"><h3>แนวโน้ม ${cur[1]}</h3>${chart}</div>
+    <div class="bi-card"><h3>ค่าล่าสุดของตัวที่เลือก</h3>
+      <div class="w"><table class="bi-tbl"><thead><tr><th>KKS</th><th>ชื่อ</th><th>ตรวจล่าสุด</th><th class="bi-num">ค่าล่าสุด</th><th class="bi-num">เกณฑ์ เฝ้า/เกิน</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    </div>`;
+}
+
+function biTabCompare(){
+  // เปรียบเทียบมอเตอร์หลายตัว — ใช้ BI_PICK ร่วมกัน หรือถ้าว่างใช้ top 8
+  const d = biData();
+  let list = [...BI_PICK].map(k => byK[k]).filter(Boolean);
+  if (!list.length) list = d.topRisk.map(x => x.m).slice(0, 8);
+  const rows = list.map(m => {
+    const h = by[m.k] || [];
+    const r = last[m.k] || {};
+    const th = TH(m);
+    const cntBad = h.filter(x => x.lvl >= 1).length;
+    const loadPct = r.load != null ? r.load : null;
+    return `<tr data-go="${e(m.k)}">
+      <td>${e(m.k)}</td><td>${e(m.n || '')}</td>
+      <td>${r.d ? fd(r.d) : '-'}</td>
+      <td class="bi-num">${f1(r.vm)}</td>
+      <td class="bi-num">${f1(r.bm)}</td>
+      <td class="bi-num">${f1(r.wm)}</td>
+      <td class="bi-num">${f1(r.irm)}</td>
+      <td class="bi-num">${loadPct != null ? f1(loadPct) + '%' : '-'}</td>
+      <td class="bi-num">${cntBad}</td>
+      <td>${r.d ? chip(r.lvl) : ''}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="10" class="mute">ไม่มีข้อมูล</td></tr>';
+  // bar charts 4 ตัวชี้วัด (Top 8)
+  const top = list.slice(0, 8);
+  const bar = (fn, col) => {
+    const data = top.map(m => {
+      const r = last[m.k] || {};
+      const v = fn(r, m);
+      return { l: m.k, v: v || 0, c: col };
+    }).filter(x => x.v > 0);
+    return data.length ? biBarChart(data, { w: 300, h: 130 }) : '<div class="bi-empty">ไม่มีข้อมูล</div>';
+  };
+  return `
+    <div class="bi-card">
+      <h3>เปรียบเทียบมอเตอร์ (เลือกได้ในแท็บ "แนวโน้ม" หรือดู Top 8 เสี่ยง)</h3>
+      <div class="w"><table class="bi-tbl"><thead>
+        <tr><th>KKS</th><th>ชื่อ</th><th>ตรวจล่าสุด</th><th class="bi-num">Vib</th><th class="bi-num">Bearing</th><th class="bi-num">Winding</th><th class="bi-num">IR</th><th class="bi-num">Load</th><th class="bi-num">ครั้งเกิน</th><th></th></tr>
+      </thead><tbody>${rows}</tbody></table></div>
+    </div>
+    <div class="bi-grid two">
+      <div class="bi-card"><h3>Vibration ล่าสุด</h3>${bar((r) => r.vm, 'var(--acc)')}</div>
+      <div class="bi-card"><h3>Bearing temp ล่าสุด</h3>${bar((r) => r.bm, 'var(--warn)')}</div>
+      <div class="bi-card"><h3>Winding temp ล่าสุด</h3>${bar((r) => r.wm, 'var(--bad)')}</div>
+      <div class="bi-card"><h3>Load % ล่าสุด</h3>${bar((r) => r.load, 'var(--acc2)')}</div>
+    </div>`;
+}
+
+function biTabMaint(){
+  const d = biData();
+  const monthData = d.maintByMonth.map((v, i) => ({
+    l: MN[i], v,
+    c: v > 0 ? 'var(--acc2)' : 'var(--line)'
+  }));
+  const typeRows = Object.entries(d.maintByType)
+    .sort((a,b) => b[1] - a[1])
+    .map(([t, c]) => ({ l: t, v: c }))
+    .slice(0, 8);
+  const topMaint = d.topMaint.map(x => `<tr data-go="${e(x.m.k)}">
+    <td>${e(x.m.k)}</td><td>${e(x.m.n || '')}</td>
+    <td class="bi-num">${x.c}</td>
+    <td>${last[x.m.k] ? fd(last[x.m.k].d) : '-'}</td>
+  </tr>`).join('') || '<tr><td colspan="4" class="mute">ยังไม่มีประวัติซ่อม</td></tr>';
+  const woCount = WOS.length;
+  const woOpen = WOS.filter(w => w.st !== 'closed').length;
+  return `
+    <div class="bi-kpi">
+      <div><b>${MS.length}</b><span>รายการซ่อมทั้งหมด</span></div>
+      <div class="acc2"><b>${woCount}</b><span>ใบงานทั้งหมด</span></div>
+      <div class="warn"><b>${woOpen}</b><span>ใบงานที่เปิดอยู่</span></div>
+      <div class="bad"><b>${f1(d.downH)}</b><span>ชั่วโมงหยุดเครื่องรวม</span></div>
+    </div>
+    <div class="bi-grid two">
+      <div class="bi-card"><h3>จำนวนงานซ่อมรายเดือน (ปี ${+d.yr + 543})</h3>${biBarChart(monthData, { w: 340, h: 150 })}</div>
+      <div class="bi-card"><h3>สัดส่วนประเภทงาน</h3>${typeRows.length ? biBarH(typeRows) : '<div class="bi-empty">ไม่มีข้อมูล</div>'}</div>
+    </div>
+    <div class="bi-card"><h3>Top 10 มอเตอร์ที่ซ่อมบ่อย</h3>
+      <div class="w bi-scroll"><table class="bi-tbl"><thead><tr><th>KKS</th><th>ชื่อ</th><th class="bi-num">จำนวนครั้ง</th><th>ตรวจล่าสุด</th></tr></thead><tbody>${topMaint}</tbody></table></div>
+    </div>`;
+}
+
+function biTabQuality(){
+  const d = biData();
+  const locRows = d.locArr.map(x => {
+    const pct = biPct(x.full, x.total);
+    return `<tr>
+      <td>${e(x.loc)}</td>
+      <td class="bi-num">${x.total}</td>
+      <td class="bi-num">${x.full}</td>
+      <td class="bi-num">${x.never}</td>
+      <td><div class="bar" style="min-width:80px"><i style="width:${pct}%"></i></div></td>
+      <td class="bi-num">${pct}%</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="mute">ไม่มีข้อมูล</td></tr>';
+  const incRows = d.incomplete.slice(0, 30).map(m => `<tr data-go="${e(m.k)}">
+    <td>${e(m.k)}</td><td>${e(m.n || '')}</td>
+    <td class="bi-num">${comp(m)}%</td>
+    <td><button class="btn" data-go="edit" data-e="${e(m.k)}" type="button">แก้ไข</button></td>
+  </tr>`).join('') || '<tr><td colspan="4" class="mute">ข้อมูลครบทุกตัว 🎉</td></tr>';
+  const neverRows = d.neverChecked.slice(0, 30).map(m => `<tr data-go="${e(m.k)}">
+    <td>${e(m.k)}</td><td>${e(m.n || '')}</td>
+    <td>${e(m.loc || '-')}</td>
+    <td class="bi-num">${comp(m)}%</td>
+  </tr>`).join('') || '<tr><td colspan="4" class="mute">ตรวจครบทุกตัว 🎉</td></tr>';
+  const totalFull = ALL.filter(m => comp(m) === 100).length;
+  return `
+    <div class="bi-kpi">
+      <div class="ok"><b>${totalFull}</b><span>nameplate ครบ 100%</span></div>
+      <div class="warn"><b>${d.incomplete.length}</b><span>ข้อมูลไม่ครบ</span></div>
+      <div class="bad"><b>${d.neverChecked.length}</b><span>ในแผน PM ยังไม่เคยตรวจ</span></div>
+      <div><b>${ALL.length ? Math.round(totalFull / ALL.length * 100) : 0}%</b><span>ความครบถ้วนรวม</span></div>
+    </div>
+    <div class="bi-card"><h3>ความครบถ้วนของ nameplate ตามตำแหน่ง</h3>
+      <div class="w"><table class="bi-tbl"><thead><tr><th>ตำแหน่ง</th><th class="bi-num">ทั้งหมด</th><th class="bi-num">ครบ 100%</th><th class="bi-num">ไม่เคยตรวจ</th><th>สัดส่วนครบ</th><th class="bi-num">%</th></tr></thead><tbody>${locRows}</tbody></table></div>
+    </div>
+    <div class="bi-grid two">
+      <div class="bi-card"><h3>มอเตอร์ที่ข้อมูลไม่ครบ (${d.incomplete.length})</h3>
+        <div class="w bi-scroll"><table class="bi-tbl"><thead><tr><th>KKS</th><th>ชื่อ</th><th class="bi-num">ครบ</th><th></th></tr></thead><tbody>${incRows}</tbody></table></div>
+      </div>
+      <div class="bi-card"><h3>มอเตอร์ในแผน PM ที่ยังไม่เคยตรวจ (${d.neverChecked.length})</h3>
+        <div class="w bi-scroll"><table class="bi-tbl"><thead><tr><th>KKS</th><th>ชื่อ</th><th>ตำแหน่ง</th><th class="bi-num">ครบ</th></tr></thead><tbody>${neverRows}</tbody></table></div>
+      </div>
+    </div>`;
+}
+
+/* ---------- หน้า BI หลัก ---------- */
+function bi(){
+  const tabHtml = BI_TABS.map(([k, l]) =>
+    `<button type="button" data-bi-tab="${k}" class="${BI_TAB === k ? 'on' : ''}">${l}</button>`
+  ).join('');
+  const body =
+    BI_TAB === 'overview' ? biTabOverview() :
+    BI_TAB === 'trends'   ? biTabTrends()   :
+    BI_TAB === 'compare'  ? biTabCompare()  :
+    BI_TAB === 'maint'    ? biTabMaint()    :
+                            biTabQuality();
+  return `
+    <h2 style="margin-top:0">BI Dashboard</h2>
+    <div class="bi-tabs">${tabHtml}</div>
+    ${body}
+  `;
+}
+
+/* event handlers ของ BI (ใช้ event delegation แยก ไม่แตะ handler เดิม) */
+document.addEventListener('click', ev => {
+  const tb = ev.target.closest('[data-bi-tab]');
+  if (tb) { BI_TAB = tb.dataset.biTab; draw(); return; }
+  const pk = ev.target.closest('[data-bi-pick]');
+  if (pk) {
+    const k = pk.dataset.biPick;
+    if (BI_PICK.has(k)) BI_PICK.delete(k);
+    else if (BI_PICK.size < 5) BI_PICK.add(k);
+    draw();
+    return;
+  }
+  if (ev.target.closest('#biClear')) { BI_PICK.clear(); draw(); return; }
+});
+document.addEventListener('change', ev => {
+  if (ev.target.id === 'biMetric') { BI_METRIC = ev.target.value; draw(); }
+});
+document.addEventListener('keydown', ev => {
+  if (ev.target.id === 'biAddK' && ev.key === 'Enter') {
+    const k = ev.target.value.trim();
+    if (byK[k] && M.some(m => m.k === k)) {
+      if (BI_PICK.size >= 5) BI_PICK.delete([...BI_PICK][0]);
+      BI_PICK.add(k);
+      draw();
+    }
+  }
+});
+
+// เริ่มระบบ
 init();
 </script>
 </body>
