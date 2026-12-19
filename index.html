@@ -696,10 +696,13 @@ function mon() {
 
 // ===== ใบงานซ่อม / Inspection Sheet =====
 const WO_HEAD_DEFAULTS = {
-  div:  'ELECTRICAL MAINTENANCE DIVISION',
+  div:  'EGAT',
   dept: 'กบรน-ฟ.',
   sect: 'หบฟน-ฟ.'
 };
+/* โลโก้ EGAT (ฝัง base64) — เปลี่ยน/ลบได้ในฟอร์มใบงาน */
+const WO_LOGO_DEFAULT = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCAxODAgNjAiPjxyZWN0IHdpZHRoPSIxODAiIGhlaWdodD0iNjAiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNMTIgMjAgQzE4IDE0LCAyOCAxNCwgMzIgMjAgQzI4IDI2LCAxOCAyNiwgMTIgMjBaIiBmaWxsPSIjZmZkMjAwIi8+PHBhdGggZD0iTTE4IDI2IEwyMiAzOCBMMTQgMzgiIHN0cm9rZT0iI2ZmZDIwMCIgc3Ryb2tlLXdpZHRoPSIzIiBmaWxsPSJub25lIi8+PGxpbmUgeDE9IjI2IiB5MT0iMTgiIHgyPSIyMCIgeTI9IjM4IiBzdHJva2U9IiNkYzI2MjYiIHN0cm9rZS13aWR0aD0iMi41Ii8+PGxpbmUgeDE9IjE4IiB5MT0iMjgiIHgyPSIzMCIgeTI9IjI4IiBzdHJva2U9IiNkYzI2MjYiIHN0cm9rZS13aWR0aD0iMi41Ii8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyNCIgcj0iMiIgZmlsbD0iIzBkNDdhMSIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iMjQiIHI9IjIiIGZpbGw9IiMwZDQ3YTEiLz48dGV4dCB4PSI0NCIgeT0iMzQiIGZvbnQtZmFtaWx5PSJBcmlhbCxIZWx2ZXRpY2Esc2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNiIgZm9udC13ZWlnaHQ9IjgwMCIgZmlsbD0iIzBkNDdhMSI+RUdBVDwvdGV4dD48dGV4dCB4PSI0NCIgeT0iNDgiIGZvbnQtZmFtaWx5PSJBcmlhbCxIZWx2ZXRpY2Esc2Fucy1zZXJpZiIgZm9udC1zaXplPSI5IiBmaWxsPSIjMGQ0N2ExIj5Qb3dlciBmb3IgVGhhaSBIYXBwaW5lc3M8L3RleHQ+PC9zdmc+';
+
 const shrink = f => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { const k = Math.min(1, 1280 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = i.width * k; c.height = i.height * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .75)); }; i.onerror = no; i.src = u; });
 let WOS = [], W = null;
 const WT = ['MO','MI','YI','CM','CI','WI','RE-W'];
@@ -737,12 +740,23 @@ function photoCard() {
 function woForm() {
   const m = byK[W.k] || {};
   const H = WO_HEAD_DEFAULTS;
+  const logo = W.d.logo || WO_LOGO_DEFAULT;
   return `<div class="row"><button class="btn" data-back>‹ กลับ</button></div><h2 style="margin-top:0">ใบงานซ่อม ${e(m.n)} <span class="mute">${e(W.k)}</span></h2>
   <div class="card"><h3>หัวใบงาน (ปรากฏบนเอกสารพิมพ์/PDF)</h3><div class="wo-head">
     ${fi('div', 'Division', '')}
     ${fi('dept', 'Department', '')}
     ${fi('sect', 'Section', '')}
-  </div><p class="mute" style="margin:6px 0 0">เว้นว่าง = ใช้ค่าเริ่มต้น (${e(H.div)} / ${e(H.dept)} / ${e(H.sect)})</p></div>
+  </div>
+  <div style="margin-top:10px">
+    <label>โลโก้หน่วยงาน (PNG/JPG — แสดงหน้าชื่อ Division)
+      <input type="file" accept="image/*" data-wo-logo>
+    </label>
+    <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      ${logo ? `<img src="${logo}" alt="logo" style="height:44px;border-radius:6px;background:#fff;padding:2px;border:1px solid var(--line)">` : '<span class="mute">ยังไม่มีโลโก้</span>'}
+      ${W.d.logo ? `<button class="btn" type="button" data-wo-logo-x style="min-height:32px;padding:4px 10px">ใช้ค่าเริ่มต้น</button>` : ''}
+    </div>
+  </div>
+  <p class="mute" style="margin:8px 0 0">เว้นว่าง Division/Department/Section = ใช้ค่าเริ่มต้น (${e(H.div)} / ${e(H.dept)} / ${e(H.sect)})</p></div>
   <div class="card"><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><label>ประเภทงาน<select id="wty">${WT.map(t => `<option ${t === W.ty ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>สถานะ<select id="wst"><option value="open" ${W.st !== 'closed' ? 'selected' : ''}>เปิดงาน</option><option value="closed" ${W.st === 'closed' ? 'selected' : ''}>ปิดงาน</option></select></label>${fi('jobNo', 'Job No.')}${fi('woNo', 'WO No.')}${fi('idNo', 'ID No.')}${fi('from', 'วันเริ่ม', 'date')}${fi('to', 'ถึงวันที่', 'date')}</div></div>
   <div class="card"><h3>Nameplate เพิ่มเติม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">${[['freq','Freq Hz'],['pole','Pole'],['sf','SF'],['trise','Temp. rise'],['amb','Amb. temp'],['seal','Seal type/no.'],['inst','Installation','sel:,Horizontal,Vertical'],['conn','Winding connection','sel:,Star,Delta'],['rot','Rotating','sel:,CW,CCW']].map(a => fi('np.' + a[0], a[1], a[2])).join('')}</div><p class="mute">kW, V, A, รอบ, ผู้ผลิต, รุ่น, bearing ดึงจากทะเบียนมอเตอร์ ถ้าไม่ถูกต้องให้แก้ที่ทะเบียนก่อน</p></div>
   ${wstage('b', 'ก่อนซ่อม (Before)')}
@@ -836,7 +850,8 @@ function woPrint() {
   const hDiv  = (d.div  && String(d.div).trim())  || HD.div;
   const hDept = (d.dept && String(d.dept).trim()) || HD.dept;
   const hSect = (d.sect && String(d.sect).trim()) || HD.sect;
-  const hd = pg => `<table><tr><td rowspan="3" style="width:28%"><b>${e(hDiv)}</b><br>Department: ${e(hDept)}<br>Section: ${e(hSect)}</td><td rowspan="3" style="text-align:center"><b>INSPECTION SHEET</b><br>3-PHASE LOW VOLTAGE MOTOR<br>${pg === 1 ? 'BEFORE' : 'AFTER'} OVERHAUL</td><td>Date ${fd(d.from)} To ${fd(d.to)}</td></tr><tr><td>Job ${V('jobNo')} · ID ${V('idNo')}<br>WO ${V('woNo')}</td></tr><tr><td>Type: ${WT.map(t => (w.ty === t ? '☑ ' : '☐ ') + t).join(' ')}<br>Page ${pg}/2</td></tr></table>`;
+  const logo  = d.logo || WO_LOGO_DEFAULT;
+  const hd = pg => `<table><tr><td rowspan="3" style="width:28%">${logo ? `<img src="${logo}" alt="logo" style="height:32px;display:block;margin-bottom:2px">` : ''}<b>${e(hDiv)}</b><br>Department: ${e(hDept)}<br>Section: ${e(hSect)}</td><td rowspan="3" style="text-align:center"><b>INSPECTION SHEET</b><br>3-PHASE LOW VOLTAGE MOTOR<br>${pg === 1 ? 'BEFORE' : 'AFTER'} OVERHAUL</td><td>Date ${fd(d.from)} To ${fd(d.to)}</td></tr><tr><td>Job ${V('jobNo')} · ID ${V('idNo')}<br>WO ${V('woNo')}</td></tr><tr><td>Type: ${WT.map(t => (w.ty === t ? '☑ ' : '☐ ') + t).join(' ')}<br>Page ${pg}/2</td></tr></table>`;
   const NP = [['KKS',m.k],['Equipment',m.n],['Location',m.loc],['Power kW',m.kw],['Volt',m.v],['Current A',m.a],['Freq Hz',d['np.freq']],['Speed rpm',m.rpm],['Pole',d['np.pole']],['Manufacturer',m.ven],['Model',m.mod],['Frame',m.fr],['Insul. class',m.ins],['IP',m.ip],['PF',m.pf],['SF',d['np.sf']],['Serial No.',m.sn],['Amb. temp',d['np.amb']],['Temp. rise',d['np.trise']],['NDE Brg',m.bnd],['DE Brg',m.bde],['Seal',d['np.seal']],['Installation',d['np.inst']],['Connection',d['np.conn']],['Rotation',d['np.rot']]];
   const npT = T(Array.from({ length: Math.ceil(NP.length / 3) }, (_, r) => tr(NP.slice(r * 3, r * 3 + 3).map(([l, v]) => td(`<b>${l}</b>: ${x(v)}`)))).join(''));
   const op = s => `<div class="w">${T(tr([th('Test'), th('Date'), ...OPF.map(([, l]) => th(l))]) + [['nl','No-Load'],['ol','On-Load']].map(([t, l]) => tr([td(l), td(V(`${s}.${t}.date`)), ...OPF.map(([k]) => td(V(`${s}.${t}.${k}`)))])).join(''), 'sm')}</div>`;
@@ -903,6 +918,25 @@ document.addEventListener('change', async ev => {
   collect(); const n = +W.d.pc || 0;
   W.pend.push({ n, data }); W.d = { ...W.d, pc: n + 1 }; if (cap) W.d['cap.' + n] = cap;
   draw();
+});
+/* ---- โลโก้หัวใบงาน ---- */
+document.addEventListener('change', async ev => {
+  const t = ev.target;
+  if (!t.matches('[data-wo-logo]')) return;
+  const f = t.files[0]; if (!f) return;
+  let data;
+  try { data = await fitImg(f, 360, 120); }
+  catch (x) { await dlg('อ่านไฟล์ไม่ได้', 'เลือกไฟล์รูป (JPG/PNG)', { cancel: 0 }); return; }
+  collect();
+  W.d = { ...W.d, logo: data };
+  draw();
+});
+document.addEventListener('click', ev => {
+  if (ev.target.closest('[data-wo-logo-x]')) {
+    collect();
+    const d = { ...W.d }; delete d.logo; W.d = d;
+    draw();
+  }
 });
 
 // ============================================================
@@ -987,7 +1021,6 @@ function biData(){
   return BI_CACHE;
 }
 
-/* ---------- กราฟ SVG (ตั้งตรงเสมอ) ---------- */
 function biBarChart(data, opts = {}){
   const w = opts.w || 320, h = opts.h || 150, pad = 26;
   const max = Math.max(1, ...data.map(d => d.v));
@@ -1007,7 +1040,6 @@ function biBarChart(data, opts = {}){
   return `<svg viewBox="0 0 ${w} ${h}" class="bi-svg" role="img"><line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="var(--line)"/>${bars}</svg>`;
 }
 
-/* แท่งแนวนอน: label เต็มด้านซ้าย + ค่าด้านขวา (ไม่ตัด/ไม่เอียง) */
 function biBarH(data, opts = {}){
   const max = Math.max(1, ...data.map(d => d.v));
   return `<div style="display:flex;flex-direction:column;gap:10px">${data.map(d => `
@@ -1087,7 +1119,6 @@ function biLineChart(series, opts = {}){
   return `<svg viewBox="0 0 ${w} ${h}" class="bi-svg" role="img">${grid}${thr}${paths}${xlabels}</svg>${legend}`;
 }
 
-/* ---------- 5 แท็บ ---------- */
 function biTabOverview(){
   const d = biData();
   const kpi = `
