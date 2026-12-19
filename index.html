@@ -23,6 +23,7 @@
   --radius:14px;
   --radius-sm:10px;
 }
+/* Dark mode: ใช้ได้ทั้งจากการตั้งระบบ และจากการกดปุ่ม (data-theme=dark) */
 @media(prefers-color-scheme:dark){
   :root:not([data-theme=light]){
     --bg:#0b171b;
@@ -41,6 +42,22 @@
     color-scheme:dark;
   }
 }
+:root[data-theme=dark]{
+  --bg:#0b171b;
+  --card:#12242b;
+  --ink:#e6f4f5;
+  --mute:#8fb0b8;
+  --line:#1f3b44;
+  --acc:#2dd4bf;
+  --acc2:#38bdf8;
+  --acc-soft:#15363b;
+  --warn:#f59e0b;
+  --bad:#f87171;
+  --ok:#34d399;
+  --shadow:0 6px 20px -6px rgba(0,0,0,.45);
+  --shadow-lg:0 14px 36px -8px rgba(0,0,0,.6);
+  color-scheme:dark;
+}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100vh}
 body{
@@ -52,8 +69,10 @@ body{
   padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));
 }
 @media(prefers-color-scheme:dark){
-  body{background:linear-gradient(135deg,#091718 0%,#0b1624 100%);background-attachment:fixed}
+  :root:not([data-theme=light]) body{background:linear-gradient(135deg,#091718 0%,#0b1624 100%);background-attachment:fixed}
 }
+:root[data-theme=dark] body{background:linear-gradient(135deg,#091718 0%,#0b1624 100%);background-attachment:fixed}
+:root[data-theme=light] body{background:linear-gradient(135deg,#eaf7f4 0%,#e9f3fc 100%);background-attachment:fixed}
 nav{
   display:flex;align-items:center;gap:6px;padding:12px 20px;
   background:color-mix(in srgb,var(--card) 92%,transparent);
@@ -130,7 +149,50 @@ a{color:var(--acc2)}
 .pv .sm td,.pv .sm th{font-size:9px;padding:2px}.pv p{white-space:pre-wrap;margin:2px 0 6px;min-height:14px}.pv figure{margin:0}.pv figcaption{font-size:10px}
 .pv .w{overflow-x:auto}.pf{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-@media print{@page{size:A4;margin:9mm}nav,#qb,.noprint,.ov{display:none!important}body{background:#fff;padding:0}main{padding:0;max-width:none}.pv{padding:0;max-width:none}.pb{page-break-after:always}}
+
+/* ===== แก้หัวตารางในใบงาน/PDF ให้สว่างอ่านง่าย ===== */
+.pv,
+.pv *{
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+  color-adjust: exact !important;
+}
+.pv table{background:#fff !important}
+.pv th{
+  background:#e3f5f4 !important;
+  color:#0f292e !important;
+  font-weight:600 !important;
+  border:1px solid #000 !important;
+}
+.pv td{
+  background:#fff !important;
+  color:#000 !important;
+  border:1px solid #000 !important;
+}
+.pv tr:nth-child(even) td{background:#fff !important}
+.pv b,.pv strong,.pv p,.pv small,.pv figcaption{color:#000 !important}
+.pv .pf img{background:#fff !important}
+/* ปุ่มสลับธีม */
+#themeBtn{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:38px;min-width:38px;padding:0 10px;border-radius:999px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);
+  cursor:pointer;font-size:16px;line-height:1;margin-left:4px;
+  transition:all .16s ease;
+}
+#themeBtn:hover{border-color:var(--acc);color:var(--acc)}
+
+@media print{
+  @page{size:A4;margin:9mm}
+  nav,#qb,.noprint,.ov{display:none!important}
+  body{background:#fff;padding:0}
+  main{padding:0;max-width:none}
+  .pv{padding:0;max-width:none}
+  .pb{page-break-after:always}
+  .pv th{background:#e3f5f4!important;color:#0f292e!important}
+  .pv td{background:#fff!important;color:#000!important}
+  .pv table{background:#fff!important}
+}
 @media(max-width:960px){.kpi{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){
   body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
@@ -151,15 +213,37 @@ a{color:var(--acc2)}
   <a data-go="list" data-r="list">แผน PM</a>
   <a data-go="reg" data-r="reg">ทะเบียนมอเตอร์</a>
   <a data-go="new" data-r="new">บันทึก PM</a>
+  <button id="themeBtn" type="button" title="สลับโหมดสว่าง/มืด" aria-label="สลับโหมดสว่าง/มืด">🌙</button>
   <a id="navUser" data-logout style="margin-left:auto"></a>
 </nav>
 <div id="qb"></div>
 <main id="app"><p class="mute">กำลังโหลดข้อมูล…</p></main>
 <script>
 const API_KEY = 'pm_gas_url';
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxcHeDUxF9L2AARiO0q3ZOTUByGQRaGcxJXE51o4ENfG44LDDsAeDoW2c817i5Z6d0Y/exec'; // ใส่ Web App URL (/exec) ตรงนี้ได้ถ้าต้องการให้เปิดแล้วเชื่อมอัตโนมัติทุกเครื่อง
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxcHeDUxF9L2AARiO0q3ZOTUByGQRaGcxJXE51o4ENfG44LDDsAeDoW2c817i5Z6d0Y/exec';
 const getApi = () => DEFAULT_API_URL || localStorage.getItem(API_KEY) || '';
 const setApi = u => localStorage.setItem(API_KEY, u.trim());
+
+/* ===== ธีม Dark/Light ===== */
+(function initTheme(){
+  const saved = localStorage.getItem('pm_theme');
+  if (saved === 'dark' || saved === 'light') document.documentElement.setAttribute('data-theme', saved);
+  const btn = document.getElementById('themeBtn');
+  const isDark = () => {
+    const t = document.documentElement.getAttribute('data-theme');
+    if (t === 'dark') return true;
+    if (t === 'light') return false;
+    return window.matchMedia('(prefers-color-scheme:dark)').matches;
+  };
+  const paint = () => { btn.textContent = isDark() ? '☀️' : '🌙'; };
+  btn.addEventListener('click', () => {
+    const next = isDark() ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('pm_theme', next);
+    paint();
+  });
+  paint();
+})();
 
 let loginP = null;
 function doLogin(msg) {
@@ -643,13 +727,21 @@ function initPads() {
 async function pdfOf(w) {
   if (!window.html2canvas || !window.jspdf) { await dlg('สร้าง PDF ไม่ได้', 'โหลดตัวสร้าง PDF ไม่สำเร็จ (ต้องมีอินเทอร์เน็ต) ลองรีเฟรชหน้า', { cancel: 0 }); return; }
   const keep = W; W = w; const html = woPrint(); W = keep;
-  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff';
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000';
+  host.className = 'pv';
   host.innerHTML = html; document.body.appendChild(host); host.querySelectorAll('.noprint').forEach(x => x.remove());
   try {
     await Promise.all([...host.querySelectorAll('img[data-photo]')].map(async i => { const id = i.dataset.photo; PC[id] = PC[id] || gs('getPhoto', id); i.src = await PC[id]; await i.decode().catch(() => {}); }));
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }); let first = 1;
     for (const pg of host.querySelectorAll('.pv > div')) {
-      const c = await html2canvas(pg, { scale: 2, backgroundColor: '#fff' });
+      const c = await html2canvas(pg, {
+        scale: 2, backgroundColor: '#fff',
+        onclone: (doc) => {
+          doc.querySelectorAll('.pv th').forEach(th => { th.style.background = '#e3f5f4'; th.style.color = '#0f292e'; });
+          doc.querySelectorAll('.pv td').forEach(td => { td.style.background = '#fff'; td.style.color = '#000'; });
+        }
+      });
       const h = c.height * 210 / c.width, img = c.toDataURL('image/jpeg', .92);
       for (let y = 0; y < h - 1; y += 297) { if (!first) pdf.addPage(); first = 0; pdf.addImage(img, 'JPEG', 0, -y, 210, h); }
     }
