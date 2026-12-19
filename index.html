@@ -151,6 +151,7 @@ a{color:var(--acc2)}
   <a data-go="list" data-r="list">แผน PM</a>
   <a data-go="reg" data-r="reg">ทะเบียนมอเตอร์</a>
   <a data-go="new" data-r="new">บันทึก PM</a>
+  <a id="navUser" data-logout style="margin-left:auto"></a>
 </nav>
 <div id="qb"></div>
 <main id="app"><p class="mute">กำลังโหลดข้อมูล…</p></main>
@@ -160,21 +161,32 @@ const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxcHeDUxF9L2AAR
 const getApi = () => DEFAULT_API_URL || localStorage.getItem(API_KEY) || '';
 const setApi = u => localStorage.setItem(API_KEY, u.trim());
 
+let loginP = null;
+function doLogin(msg) {
+  if (loginP) return loginP;
+  loginP = (async () => {
+    for (;;) {
+      const v = await dlg('เข้าสู่ระบบ PM Motor 1E', `${msg ? `<div class="msg">${e(msg)}</div>` : ''}<label>รหัสแผนก<input id="lc" type="password" inputmode="numeric" autocomplete="off"></label><label>ชื่อ–นามสกุล (ใช้บันทึกว่าใครแก้ไขข้อมูล)<input id="ln" value="${e(localStorage.getItem('pm_user') || '')}"></label>`, { ok: 'เข้าสู่ระบบ', cancel: 0, get: d => ({ c: d.querySelector('#lc').value.trim(), n: d.querySelector('#ln').value.trim() }) });
+      if (!v.c || v.n.length < 2) { msg = 'กรอกรหัสแผนกและชื่อให้ครบ'; continue; }
+      try {
+        const r = await api('login', [v.c, v.n]);
+        localStorage.setItem('pm_token', r.token); localStorage.setItem('pm_user', r.name); localStorage.setItem('pm_dept', r.dept);
+        setNavUser(); return;
+      } catch (x) { msg = x.message || String(x); }
+    }
+  })().finally(() => { loginP = null; });
+  return loginP;
+}
+function setNavUser() { const a = $('#navUser'); if (a) a.textContent = localStorage.getItem('pm_token') ? `👤 ${localStorage.getItem('pm_user')} (${localStorage.getItem('pm_dept')}) · ออก` : ''; }
 async function api(action, args = []) {
   const url = getApi();
   if (!url) throw new Error('ยังไม่ได้ตั้งค่า URL ของ Google Apps Script Web App');
-  if (action === 'getData') {
-    const res = await fetch(`${url}?action=getData`, { method: 'GET' });
-    const j = await res.json();
-    if (!j.ok) throw new Error(j.error || 'โหลดข้อมูลไม่สำเร็จ');
-    return j.data;
-  }
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action, args, user: localStorage.getItem('pm_user') || '' })
-  });
-  const j = await res.json();
+  const call = async () => {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, args, token: localStorage.getItem('pm_token') || '' }) });
+    return res.json();
+  };
+  let j = await call();
+  if (!j.ok && j.error === 'AUTH' && action !== 'login') { localStorage.removeItem('pm_token'); await doLogin(); j = await call(); }
   if (!j.ok) throw new Error(j.error || 'เรียก API ไม่สำเร็จ');
   return j.data;
 }
@@ -361,7 +373,7 @@ async function load() {
 async function init() {
   qbar();
   if (!getApi()) { draw(); return; }
-  try { await load(); flush(); ensureUser(); }
+  try { await load(); flush(); setNavUser(); }
   catch (x) { loaded = 1; err = 'โหลดข้อมูลไม่สำเร็จ: ' + (x.message || x); draw(); }
 }
 
@@ -596,7 +608,7 @@ function woForm() {
   <div class="card"><h3>งานเปลี่ยน / ซ่อม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${RPF.map(([k, l, t]) => fi('rp.' + k, l, t)).join('')}</div>
   <label>รายการอะไหล่ (บรรทัดละ 1 รายการ: ชื่อ | จำนวน | Part No. | ราคา/หน่วย)<textarea data-p="parts" rows="4" placeholder="Bearing DE 6313ZZ | 1 EA | |">${e(W.d.parts || '')}</textarea></label>
   ${fi('dev', 'เครื่องมือวัด (เช่น Insulation Tester: Fluke 1507 S/N ...)', 'area')}${fi('rm.a', 'Remarks / Comment (หลังซ่อม)', 'area')}</div>
-  <div class="card"><h3>ผู้ลงนาม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${[['t', 'Tested by'], ['i', 'Inspected by'], ['p', 'Approved by']].map(([k, l]) => `<div>${fi('sg.' + k, l)}${fi('sg.' + k + 'd', l + ' วันที่', 'date')}<label>ลายเซ็น (เซ็นบนหน้าจอ)</label><canvas data-pad="sg.${k}.img" width="300" height="100" style="width:100%;max-width:300px;height:100px;border:1px solid var(--line);border-radius:6px;background:#fff;touch-action:none"></canvas><button class="btn" type="button" data-padx="sg.${k}.img" style="margin-top:4px">ล้างลายเซ็น</button></div>`).join('')}</div></div>
+  <div class="card"><h3>ผู้ลงนาม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${[['t', 'Tested by'], ['i', 'Inspected by'], ['p', 'Approved by']].map(([k, l]) => `<div>${fi('sg.' + k, l)}${fi('sg.' + k + 'd', l + ' วันที่', 'date')}<label>ลายเซ็น (เซ็นบนหน้าจอ)</label><canvas data-pad="sg.${k}.img" width="300" height="100" style="width:100%;max-width:300px;height:100px;border:1px solid var(--line);border-radius:6px;background:#fff;touch-action:none"></canvas><button class="btn" type="button" data-padx="sg.${k}.img" style="margin-top:4px">ล้างลายเซ็น</button> <label class="btn" style="margin-top:4px">เพิ่มไฟล์ลายเซ็น<input type="file" accept="image/*" hidden data-sgf="sg.${k}.img"></label></div>`).join('')}</div></div>
   ${photoCard()}
   <div class="row"><button class="btn p" id="wsave">บันทึกใบงานลง Google Sheet</button></div>
   <div class="card noprint"><h3>พิมพ์ / ดาวน์โหลดเอกสาร</h3><p class="mute" id="wnote" style="margin:0 0 8px"></p><div class="row" style="margin:0"><button class="btn" type="button" data-wp="${e(W.id)}" data-needsave disabled>ดูตัวอย่าง / พิมพ์</button><button class="btn" type="button" data-wd="${e(W.id)}" data-needsave disabled>ดาวน์โหลด PDF</button></div></div>`;
@@ -620,7 +632,7 @@ function initPads() {
     const k = c.dataset.pad, x = c.getContext('2d'); if (!x) return;
     x.lineWidth = 2; x.lineCap = 'round'; x.strokeStyle = '#000';
     const src = W && W.d && W.d[k];
-    if (/^data:image\/png/.test(src || '')) { const i = new Image(); i.onload = () => x.drawImage(i, 0, 0, c.width, c.height); i.src = src; }
+    if (/^data:image\/(png|jpeg);base64,/.test(src || '')) { const i = new Image(); i.onload = () => { const k2 = Math.min(c.width / i.width, c.height / i.height), w2 = i.width * k2, h2 = i.height * k2; x.drawImage(i, (c.width - w2) / 2, (c.height - h2) / 2, w2, h2); }; i.src = src; }
     let dn = 0; const pt = ev => { const r = c.getBoundingClientRect(); return [(ev.clientX - r.left) * c.width / r.width, (ev.clientY - r.top) * c.height / r.height]; };
     c.onpointerdown = ev => { dn = 1; c.setPointerCapture(ev.pointerId); const [a, b] = pt(ev); x.beginPath(); x.moveTo(a, b); x.lineTo(a + .1, b + .1); x.stroke(); ev.preventDefault(); };
     c.onpointermove = ev => { if (!dn) return; const [a, b] = pt(ev); x.lineTo(a, b); x.stroke(); };
@@ -665,7 +677,7 @@ async function woSave() {
     if (st === 'ok') await load(); draw();
   } catch (x) { await dlg('บันทึกไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
 }
-const sigImg = s => /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(s || '') ? `<img src="${s}" style="height:42px;display:block" alt="">` : '<br><br>';
+const sigImg = s => /^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(s || '') ? `<img src="${s}" style="height:42px;display:block" alt="">` : '<br><br>';
 function woPrint() {
   const w = W, m = byK[w.k] || {}, d = w.d, V = k => d[k] === undefined || d[k] === '' ? '-' : e(d[k]), x = v => v == null || v === '' ? '-' : e(v);
   const T = (r, c = '') => `<table class="${c}">${r}</table>`, tr = a => `<tr>${a.join('')}</tr>`, th = s => `<th>${s}</th>`, td = s => `<td>${s}</td>`;
@@ -691,12 +703,11 @@ function dirtyNote(w) {
   const dirty = !o || JSON.stringify(o.d) !== JSON.stringify(w.d) || o.ty !== w.ty || o.st !== w.st;
   return dirty ? '<div class="msg noprint">ข้อมูลในหน้านี้ยังไม่ได้บันทึกลง Google Sheet (พิมพ์ได้ แต่ถ้าปิดหน้านี้ข้อมูลที่แก้จะหาย) กลับไปกด "บันทึกใบงาน" ก่อน</div>' : '';
 }
-async function ensureUser() {
-  if (localStorage.getItem('pm_user')) return;
-  const u = await dlg('ชื่อผู้บันทึก', '<p class="mute" style="margin:0 0 6px">ใช้บันทึกว่าใครเป็นคนกรอกหรือแก้ไขข้อมูล (กรอกเองและไม่ได้ผ่านการยืนยันตัวตน)</p><label>ชื่อ–นามสกุล<input id="un"></label>', { ok: 'บันทึกชื่อ', cancel: 0, get: d => d.querySelector('#un').value.trim() });
-  if (u) localStorage.setItem('pm_user', u);
-}
 document.addEventListener('click', async ev => {
+  if (ev.target.closest('[data-logout]')) {
+    if (await dlg('ออกจากระบบ', 'ต้องการออกจากระบบหรือไม่ (ข้อมูลที่ค้างส่งในเครื่องจะยังอยู่ และส่งต่อได้หลังเข้าสู่ระบบใหม่)')) { localStorage.removeItem('pm_token'); location.reload(); }
+    return;
+  }
   const wb = ev.target.closest('[data-wo]');
   if (wb) {
     const [k, id] = wb.dataset.wo.split('|');
@@ -720,6 +731,13 @@ document.addEventListener('click', async ev => {
   if (wx) { collect(); const n = +wx.dataset.wpx; W.pend = W.pend.filter(p => p.n !== n); const d = { ...W.d }; delete d['cap.' + n]; W.d = d; draw(); return; }
   if (ev.target.closest('#wsave')) woSave();
   if (ev.target.closest('#doprint')) window.print();
+});
+const fitImg = (f, mw, mh) => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { const k = Math.min(mw / i.width, mh / i.height, 1), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .8)); }; i.onerror = no; i.src = u; });
+document.addEventListener('change', async ev => {
+  const t = ev.target; if (!t.matches('[data-sgf]')) return;
+  const f = t.files[0]; if (!f) return; let data;
+  try { data = await fitImg(f, 360, 120); } catch (x) { await dlg('อ่านไฟล์ไม่ได้', 'เลือกไฟล์รูปลายเซ็น (JPG/PNG)', { cancel: 0 }); return; }
+  const key = t.dataset.sgf; t.value = ''; collect(); W.d = { ...W.d, [key]: data }; draw();
 });
 document.addEventListener('change', async ev => {
   const t = ev.target; if (!t.matches('[data-wph]')) return;
