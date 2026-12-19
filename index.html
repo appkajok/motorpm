@@ -214,7 +214,7 @@ a{color:var(--acc2)}
 .bi-pick button{
   padding:6px 12px;border-radius:999px;border:1px solid var(--line);
   background:var(--bg);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;
-  transition:all .14s ease;
+  transition:all .14s ease;white-space:nowrap;
 }
 .bi-pick button:hover{border-color:var(--acc);color:var(--acc)}
 .bi-pick button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -893,12 +893,13 @@ document.addEventListener('change', async ev => {
 // ==================== BI DASHBOARD MODULE ===================
 // ============================================================
 const BI_TABS = [
+  ['overview','ภาพรวม'],
   ['trends','แนวโน้ม'],
   ['compare','เปรียบเทียบ'],
   ['maint','ซ่อมบำรุง'],
   ['quality','คุณภาพข้อมูล']
 ];
-let BI_TAB = 'trends';
+let BI_TAB = 'overview';
 const BI_PICK = new Set();
 let BI_METRIC = 'vib';
 let BI_CACHE = null;
@@ -1079,7 +1080,62 @@ function biBarH(data, opts = {}){
     </div>`).join('') || '<div class="bi-empty">ไม่มีข้อมูล</div>'}</div>`;
 }
 
-/* ---------- 4 แท็บ ---------- */
+/* ---------- 5 แท็บ ---------- */
+function biTabOverview(){
+  const d = biData();
+  const kpi = `
+    <div class="bi-kpi">
+      <div><b>${ALL.length}</b><span>มอเตอร์ทั้งหมด</span></div>
+      <div class="acc2"><b>${M.length}</b><span>ในแผน PM</span></div>
+      <div class="ok"><b>${d.state.ok}</b><span>ปกติ</span></div>
+      <div class="warn"><b>${d.state.warn}</b><span>เฝ้าระวัง</span></div>
+      <div class="bad"><b>${d.state.bad}</b><span>เกินเกณฑ์</span></div>
+      <div><b>${d.state.none}</b><span>ยังไม่เคยตรวจ</span></div>
+    </div>`;
+  const monthData = d.monthCnt.map((v, i) => ({
+    l: MN[i], v,
+    c: v >= M.length ? 'var(--ok)' : v > 0 ? 'var(--acc)' : 'var(--line)'
+  }));
+  const donut = biDonut([
+    { l:'ปกติ', v:d.state.ok, c:'var(--ok)' },
+    { l:'เฝ้าระวัง', v:d.state.warn, c:'var(--warn)' },
+    { l:'เกินเกณฑ์', v:d.state.bad, c:'var(--bad)' },
+    { l:'ไม่เคยตรวจ', v:d.state.none, c:'var(--mute)' }
+  ], { center:'ตัว' });
+  const topRows = d.topRisk.map(x => `<tr data-go="${e(x.m.k)}">
+    <td>${e(x.m.k)}</td><td>${e(x.m.n)}</td>
+    <td>${x.r ? chip(x.r.lvl) : ''}</td>
+    <td class="bi-num">${x.r ? biNum(x.r.vm) : '-'}</td>
+    <td class="bi-num">${x.r ? biNum(x.r.bm) : '-'}</td>
+    <td class="bi-num">${(by[x.m.k]||[]).filter(r => r.lvl >= 1).length}</td>
+  </tr>`).join('') || '<tr><td colspan="6" class="mute">ไม่มีมอเตอร์ที่ต้องติดตาม</td></tr>';
+  const repeatRows = d.repeatBad.map(x => {
+    const h = by[x.m.k] || [];
+    const cnt = h.filter(r => r.lvl >= 1).length;
+    const lastBad = [...h].reverse().find(r => r.lvl >= 1);
+    return `<tr data-go="${e(x.m.k)}">
+      <td>${e(x.m.k)}</td><td>${e(x.m.n)}</td>
+      <td class="bi-num">${cnt} ครั้ง</td>
+      <td>${lastBad ? fd(lastBad.d) : '-'}</td>
+      <td>${lastBad ? e(lastBad.why.join(', ')) : '-'}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" class="mute">ไม่มีมอเตอร์ที่เกินเกณฑ์ซ้ำ</td></tr>';
+  return `
+    ${kpi}
+    <div class="bi-grid two">
+      <div class="bi-card"><h3>Compliance การตรวจรายเดือน (ปี ${+d.yr + 543})</h3>${biBarChart(monthData, { w: 340, h: 150 })}</div>
+      <div class="bi-card"><h3>สัดส่วนสถานะล่าสุด</h3>${donut}</div>
+    </div>
+    <div class="bi-grid two">
+      <div class="bi-card"><h3>Top 10 มอเตอร์เสี่ยง</h3>
+        <div class="w bi-scroll"><table class="bi-tbl"><thead><tr><th>KKS</th><th>ชื่อ</th><th></th><th class="bi-num">Vib</th><th class="bi-num">Bearing</th><th class="bi-num">ครั้งเกิน</th></tr></thead><tbody>${topRows}</tbody></table></div>
+      </div>
+      <div class="bi-card"><h3>เกินเกณฑ์ซ้ำ (≥2 ครั้ง)</h3>
+        <div class="w bi-scroll"><table class="bi-tbl"><thead><tr><th>KKS</th><th>ชื่อ</th><th class="bi-num">รวม</th><th>ล่าสุด</th><th>สาเหตุ</th></tr></thead><tbody>${repeatRows}</tbody></table></div>
+      </div>
+    </div>`;
+}
+
 const BI_METRICS = [
   ['vib', 'Vibration (mm/s)', 'vm', 'vib'],
   ['bear', 'Bearing temp (°C)', 'bm', 'bear'],
@@ -1275,6 +1331,7 @@ function bi(){
     `<button type="button" data-bi-tab="${k}" class="${BI_TAB === k ? 'on' : ''}">${l}</button>`
   ).join('');
   const body =
+    BI_TAB === 'overview' ? biTabOverview() :
     BI_TAB === 'trends'   ? biTabTrends()   :
     BI_TAB === 'compare'  ? biTabCompare()  :
     BI_TAB === 'maint'    ? biTabMaint()    :
