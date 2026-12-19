@@ -840,9 +840,14 @@ const WO_TIPS = {
   'sg.id': 'วันที่ตรวจสอบ',
   'sg.pd': 'วันที่อนุมัติ'
 };
-/* สร้าง tooltip: คืน HTML เครื่องหมาย ? + กล่องคำอธิบาย */
+/* สร้าง tooltip: ค้น full key ก่อน แล้วค่อยตัด prefix stage (b./a./nl./ol.) ออก */
 function tip(k){
-  const t = WO_TIPS[k];
+  if (!k) return '';
+  let t = WO_TIPS[k];
+  if (!t) {
+    const parts = String(k).split('.');
+    t = WO_TIPS[parts[parts.length - 1]];
+  }
   if (!t) return '';
   return `<span class="tip-q" tabindex="0" role="button" aria-label="${e(t)}">?</span><span class="tip-b">${e(t)}</span>`;
 }
