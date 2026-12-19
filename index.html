@@ -256,7 +256,6 @@ a{color:var(--acc2)}
 <nav>
   <b>PM Motor 1E</b>
   <a data-go="bi" data-r="bi">BI</a>
-  <a data-go="dash" data-r="dash">ภาพรวม</a>
   <a data-go="list" data-r="list">แผน PM</a>
   <a data-go="reg" data-r="reg">ทะเบียนมอเตอร์</a>
   <a data-go="new" data-r="new">บันทึก PM</a>
@@ -894,15 +893,14 @@ document.addEventListener('change', async ev => {
 // ==================== BI DASHBOARD MODULE ===================
 // ============================================================
 const BI_TABS = [
-  ['overview','ภาพรวม'],
   ['trends','แนวโน้ม'],
   ['compare','เปรียบเทียบ'],
   ['maint','ซ่อมบำรุง'],
   ['quality','คุณภาพข้อมูล']
 ];
-let BI_TAB = 'overview';
-const BI_PICK = new Set();      // มอเตอร์ที่เลือกในแท็บแนวโน้ม/เปรียบเทียบ
-let BI_METRIC = 'vib';          // ตัวชี้วัดในแท็บแนวโน้ม
+let BI_TAB = 'trends';
+const BI_PICK = new Set();
+let BI_METRIC = 'vib';
 let BI_CACHE = null;
 
 function biInvalidate(){ BI_CACHE = null; }
@@ -910,9 +908,19 @@ function biInvalidate(){ BI_CACHE = null; }
 /* ---------- helper ---------- */
 const biFdShort = d => d ? new Date(d + 'T00:00').toLocaleDateString('th-TH', { day:'numeric', month:'short' }) : '-';
 const biPct = (a,b) => b ? Math.round(a/b*100) : 0;
-const biNumFmt = v => v == null || isNaN(v) ? '-' : (Math.round(v*10)/10).toString();
+function biNum(v, d){
+  if (v == null || isNaN(v)) return '-';
+  if (d != null) return (Math.round(v * Math.pow(10,d)) / Math.pow(10,d)).toString();
+  const a = Math.abs(v);
+  if (a >= 100) return Math.round(v).toString();
+  return (Math.round(v * 10) / 10).toString();
+}
+const biPctStr = v => v == null || isNaN(v) ? '-' : Math.round(v) + '%';
+function biShort(s, max = 6){
+  s = String(s || '');
+  return s.length > max ? s.slice(0, max - 1) + '…' : s;
+}
 
-/* คำนวณสถิติทั้งหมดครั้งเดียว แล้ว cache */
 function biData(){
   if (BI_CACHE) return BI_CACHE;
   const yr = new Date().getFullYear() + '';
@@ -924,23 +932,17 @@ function biData(){
     else if (x.r.lvl === 1) state.warn++;
     else state.ok++;
   });
-  // compliance รายเดือน
   const inMonth = (m, y, mo) => (by[m.k] || []).filter(r => r.d.slice(0,4) === y && +r.d.slice(5,7) === mo);
   const monthCnt = Array.from({length:12}, (_, i) => M.filter(m => inMonth(m, yr, i+1).length).length);
-  // มอเตอร์ที่เกินเกณฑ์ซ้ำ (>=2 ครั้ง)
-  const repeatBad = L.filter(x => {
-    const h = by[x.m.k] || [];
-    return h.filter(r => r.lvl >= 1).length >= 2;
-  }).sort((a,b) => {
-    const ca = (by[a.m.k]||[]).filter(r => r.lvl >= 1).length;
-    const cb = (by[b.m.k]||[]).filter(r => r.lvl >= 1).length;
-    return cb - ca;
-  }).slice(0, 10);
-  // Top 10 เสี่ยง (lvl สูงสุดก่อน, แล้ว count เกินเกณฑ์)
+  const repeatBad = L.filter(x => (by[x.m.k] || []).filter(r => r.lvl >= 1).length >= 2)
+    .sort((a,b) => {
+      const ca = (by[a.m.k]||[]).filter(r => r.lvl >= 1).length;
+      const cb = (by[b.m.k]||[]).filter(r => r.lvl >= 1).length;
+      return cb - ca;
+    }).slice(0, 10);
   const riskScore = x => (x.r ? x.r.lvl * 10 : 0) + (by[x.m.k]||[]).filter(r => r.lvl >= 1).length;
   const topRisk = [...L].filter(x => x.r && x.r.lvl > 0)
     .sort((a,b) => riskScore(b) - riskScore(a)).slice(0, 10);
-  // สรุปซ่อม
   const maintByMonth = Array.from({length:12}, () => 0);
   const maintByType = {};
   let downH = 0;
@@ -956,7 +958,6 @@ function biData(){
   MS.forEach(x => { maintByMotor[x.k] = (maintByMotor[x.k] || 0) + 1; });
   const topMaint = Object.entries(maintByMotor).map(([k,c]) => ({m: byK[k], c}))
     .filter(x => x.m).sort((a,b) => b.c - a.c).slice(0, 10);
-  // คุณภาพข้อมูล
   const byLoc = {};
   ALL.forEach(m => {
     const k = m.loc || '(ไม่ระบุ)';
@@ -969,27 +970,31 @@ function biData(){
   const incomplete = ALL.filter(m => comp(m) < 100).sort((a,b) => comp(a) - comp(b));
   const neverChecked = M.filter(m => !last[m.k]);
 
-  BI_CACHE = {
-    yr, L, state, monthCnt, topRisk, repeatBad,
-    maintByMonth, maintByType, downH, topMaint,
-    locArr, incomplete, neverChecked
-  };
+  BI_CACHE = { yr, L, state, monthCnt, topRisk, repeatBad,
+    maintByMonth, maintByType, downH, topMaint, locArr, incomplete, neverChecked };
   return BI_CACHE;
 }
 
-/* ---------- กราฟ SVG เล็กๆ ---------- */
+/* ---------- กราฟ SVG ---------- */
 function biBarChart(data, opts = {}){
-  const w = opts.w || 320, h = opts.h || 140, pad = 26;
+  const w = opts.w || 320, h = opts.h || 150, pad = 30;
   const max = Math.max(1, ...data.map(d => d.v));
-  const bw = (w - pad*2) / Math.max(1, data.length) * 0.7;
-  const gap = (w - pad*2) / Math.max(1, data.length) * 0.3;
+  const n = Math.max(1, data.length);
+  const slot = (w - pad*2) / n;
+  const bw = slot * 0.66;
+  const gap = slot * 0.34;
+  const tilt = data.some(d => String(d.l).length > 3);
   const bars = data.map((d, i) => {
-    const x = pad + i * (bw + gap);
-    const bh = (d.v / max) * (h - pad - 12);
+    const x = pad + i * slot + gap/2;
+    const bh = (d.v / max) * (h - pad - 18);
     const y = h - pad - bh;
-    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${d.c || 'var(--acc)'}" rx="3"><title>${d.l}: ${d.v}</title></rect>
-      <text x="${(x + bw/2).toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="middle" font-size="8">${d.l}</text>
-      ${d.v > 0 ? `<text x="${(x + bw/2).toFixed(1)}" y="${(y - 3).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="600" fill="var(--ink)">${d.v}</text>` : ''}`;
+    const lab = biShort(d.l, 6);
+    const lx = (x + bw/2).toFixed(1), ly = (h - 8).toFixed(1);
+    const xText = tilt ? `<text x="${lx}" y="${ly}" text-anchor="end" font-size="8" transform="rotate(-35 ${lx} ${ly})">${e(lab)}</text>`
+                       : `<text x="${lx}" y="${ly}" text-anchor="middle" font-size="8">${e(lab)}</text>`;
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="${d.c || 'var(--acc)'}" rx="3"><title>${e(d.l)}: ${biNum(d.v)}</title></rect>
+      ${d.v > 0 ? `<text x="${lx}" y="${(y - 3).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="600" fill="var(--ink)">${biNum(d.v)}</text>` : ''}
+      ${xText}`;
   }).join('');
   return `<svg viewBox="0 0 ${w} ${h}" class="bi-svg" role="img"><line x1="${pad}" y1="${h-pad}" x2="${w-pad}" y2="${h-pad}" stroke="var(--line)"/>${bars}</svg>`;
 }
@@ -999,8 +1004,7 @@ function biDonut(items, opts = {}){
   const r = 50, c = 2 * Math.PI * r;
   let acc = 0;
   const segs = items.map(it => {
-    const pct = it.v / total;
-    const len = pct * c;
+    const len = (it.v / total) * c;
     const s = `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${it.c}" stroke-width="16"
       stroke-dasharray="${len.toFixed(2)} ${(c - len).toFixed(2)}"
       stroke-dashoffset="${-acc.toFixed(2)}" transform="rotate(-90 60 60)"><title>${it.l}: ${it.v}</title></circle>`;
@@ -1017,15 +1021,14 @@ function biDonut(items, opts = {}){
     <div style="flex:1;min-width:140px">
       ${items.map(it => `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px">
         <span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:${it.c};vertical-align:middle"></i>${it.l}</span>
-        <b>${it.v} <span class="mute" style="font-weight:400">(${Math.round(it.v/total*100)}%)</span></b>
+        <b>${it.v} <span class="mute" style="font-weight:400">(${biPct(it.v, total)}%)</span></b>
       </div>`).join('')}
     </div>
   </div>`;
 }
 
 function biLineChart(series, opts = {}){
-  // series: [{ name, color, points: [{x:'YYYY-MM-DD', y:num}] }]
-  const w = opts.w || 560, h = opts.h || 200, padL = 34, padR = 12, padT = 14, padB = 28;
+  const w = opts.w || 620, h = opts.h || 240, padL = 40, padR = 16, padT = 16, padB = 30;
   const allPts = series.flatMap(s => s.points);
   if (!allPts.length) return `<div class="bi-empty">ยังไม่มีข้อมูล</div>`;
   const xs = allPts.map(p => +new Date(p.x));
@@ -1034,34 +1037,31 @@ function biLineChart(series, opts = {}){
   const yMax = Math.max(1, ...ys) * 1.1;
   const X = v => padL + (v - x0) / Math.max(1, x1 - x0) * (w - padL - padR);
   const Y = v => h - padB - (v / yMax) * (h - padT - padB);
-  // grid
   let grid = '';
   for (let i = 0; i <= 4; i++) {
     const gy = padT + i * (h - padT - padB) / 4;
     const val = yMax * (4 - i) / 4;
     grid += `<line x1="${padL}" y1="${gy}" x2="${w-padR}" y2="${gy}" stroke="var(--line)" stroke-width="1" opacity="0.6"/>
-      <text x="${padL-4}" y="${gy+3}" text-anchor="end" font-size="8">${biNumFmt(val)}</text>`;
+      <text x="${padL-4}" y="${gy+3}" text-anchor="end" font-size="8">${biNum(val)}</text>`;
   }
-  // threshold
   let thr = '';
   if (opts.warn != null) {
     const wy = Y(opts.warn);
     thr += `<line x1="${padL}" y1="${wy}" x2="${w-padR}" y2="${wy}" stroke="var(--warn)" stroke-dasharray="4 3" stroke-width="1"/>
-      <text x="${w-padR}" y="${wy-3}" text-anchor="end" font-size="8" fill="var(--warn)">เฝ้าระวัง ${opts.warn}</text>`;
+      <text x="${w-padR}" y="${wy-3}" text-anchor="end" font-size="8" fill="var(--warn)">เฝ้าระวัง ${biNum(opts.warn)}</text>`;
   }
   if (opts.alarm != null) {
     const ay = Y(opts.alarm);
     thr += `<line x1="${padL}" y1="${ay}" x2="${w-padR}" y2="${ay}" stroke="var(--bad)" stroke-dasharray="4 3" stroke-width="1"/>
-      <text x="${w-padR}" y="${ay-3}" text-anchor="end" font-size="8" fill="var(--bad)">เกินเกณฑ์ ${opts.alarm}</text>`;
+      <text x="${w-padR}" y="${ay-3}" text-anchor="end" font-size="8" fill="var(--bad)">เกินเกณฑ์ ${biNum(opts.alarm)}</text>`;
   }
   const paths = series.map(s => {
     const pts = s.points.filter(p => p.y != null).sort((a,b) => +new Date(a.x) - +new Date(b.x));
     if (!pts.length) return '';
     const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(+new Date(p.x)).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
-    const dots = pts.map(p => `<circle cx="${X(+new Date(p.x)).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3" fill="${s.color}"><title>${biFdShort(p.x)}: ${biNumFmt(p.y)}</title></circle>`).join('');
+    const dots = pts.map(p => `<circle cx="${X(+new Date(p.x)).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3" fill="${s.color}"><title>${biFdShort(p.x)}: ${biNum(p.y)}</title></circle>`).join('');
     return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"/>${dots}`;
   }).join('');
-  // x labels
   const xlabels = `<text x="${padL}" y="${h-8}" font-size="8" text-anchor="start">${biFdShort(new Date(x0).toISOString().slice(0,10))}</text>
     <text x="${w-padR}" y="${h-8}" font-size="8" text-anchor="end">${biFdShort(new Date(x1).toISOString().slice(0,10))}</text>`;
   const legend = series.length > 1 ? `<div class="bi-legend">${series.map(s => `<span><i style="background:${s.color}"></i>${e(s.name)}</span>`).join('')}</div>` : '';
@@ -1069,73 +1069,17 @@ function biLineChart(series, opts = {}){
 }
 
 function biBarH(data, opts = {}){
-  // data: [{l, v, c}]
   const max = Math.max(1, ...data.map(d => d.v));
   return `<div style="display:flex;flex-direction:column;gap:8px">${data.map(d => `
     <div>
-      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px">
-        <span>${e(d.l)}</span><b>${d.v}</b>
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px;gap:8px">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%">${e(d.l)}</span><b style="flex-shrink:0">${biNum(d.v)}</b>
       </div>
       <div class="bar"><i style="width:${d.v/max*100}%;background:${d.c || 'linear-gradient(90deg,var(--acc),var(--acc2))'}"></i></div>
     </div>`).join('') || '<div class="bi-empty">ไม่มีข้อมูล</div>'}</div>`;
 }
 
-/* ---------- 5 แท็บ ---------- */
-function biTabOverview(){
-  const d = biData();
-  const kpi = `
-    <div class="bi-kpi">
-      <div><b>${ALL.length}</b><span>มอเตอร์ทั้งหมด</span></div>
-      <div class="acc2"><b>${M.length}</b><span>ในแผน PM</span></div>
-      <div class="ok"><b>${d.state.ok}</b><span>ปกติ</span></div>
-      <div class="warn"><b>${d.state.warn}</b><span>เฝ้าระวัง</span></div>
-      <div class="bad"><b>${d.state.bad}</b><span>เกินเกณฑ์</span></div>
-      <div><b>${d.state.none}</b><span>ยังไม่เคยตรวจ</span></div>
-    </div>`;
-  const monthData = d.monthCnt.map((v, i) => ({
-    l: MN[i], v,
-    c: v >= M.length ? 'var(--ok)' : v > 0 ? 'var(--acc)' : 'var(--line)'
-  }));
-  const donut = biDonut([
-    { l:'ปกติ', v:d.state.ok, c:'var(--ok)' },
-    { l:'เฝ้าระวัง', v:d.state.warn, c:'var(--warn)' },
-    { l:'เกินเกณฑ์', v:d.state.bad, c:'var(--bad)' },
-    { l:'ไม่เคยตรวจ', v:d.state.none, c:'var(--mute)' }
-  ], { center:'ตัว' });
-  const topRows = d.topRisk.map(x => `<tr data-go="${e(x.m.k)}">
-    <td>${e(x.m.k)}</td><td>${e(x.m.n)}</td>
-    <td>${x.r ? chip(x.r.lvl) : ''}</td>
-    <td class="bi-num">${x.r ? f1(x.r.vm) : '-'}</td>
-    <td class="bi-num">${x.r ? f1(x.r.bm) : '-'}</td>
-    <td class="bi-num">${(by[x.m.k]||[]).filter(r => r.lvl >= 1).length}</td>
-  </tr>`).join('') || '<tr><td colspan="6" class="mute">ไม่มีมอเตอร์ที่ต้องติดตาม</td></tr>';
-  const repeatRows = d.repeatBad.map(x => {
-    const h = by[x.m.k] || [];
-    const cnt = h.filter(r => r.lvl >= 1).length;
-    const lastBad = [...h].reverse().find(r => r.lvl >= 1);
-    return `<tr data-go="${e(x.m.k)}">
-      <td>${e(x.m.k)}</td><td>${e(x.m.n)}</td>
-      <td class="bi-num">${cnt} ครั้ง</td>
-      <td>${lastBad ? fd(lastBad.d) : '-'}</td>
-      <td>${lastBad ? e(lastBad.why.join(', ')) : '-'}</td>
-    </tr>`;
-  }).join('') || '<tr><td colspan="5" class="mute">ไม่มีมอเตอร์ที่เกินเกณฑ์ซ้ำ</td></tr>';
-  return `
-    ${kpi}
-    <div class="bi-grid two">
-      <div class="bi-card"><h3>Compliance การตรวจรายเดือน (ปี ${+d.yr + 543})</h3>${biBarChart(monthData, { w: 340, h: 150 })}</div>
-      <div class="bi-card"><h3>สัดส่วนสถานะล่าสุด</h3>${donut}</div>
-    </div>
-    <div class="bi-grid two">
-      <div class="bi-card"><h3>Top 10 มอเตอร์เสี่ยง</h3>
-        <div class="w bi-scroll"><table class="bi-tbl"><thead><tr><th>KKS</th><th>ชื่อ</th><th></th><th class="bi-num">Vib</th><th class="bi-num">Bearing</th><th class="bi-num">ครั้งเกิน</th></tr></thead><tbody>${topRows}</tbody></table></div>
-      </div>
-      <div class="bi-card"><h3>เกินเกณฑ์ซ้ำ (≥2 ครั้ง)</h3>
-        <div class="w bi-scroll"><table class="bi-tbl"><thead><tr><th>KKS</th><th>ชื่อ</th><th class="bi-num">รวม</th><th>ล่าสุด</th><th>สาเหตุ</th></tr></thead><tbody>${repeatRows}</tbody></table></div>
-      </div>
-    </div>`;
-}
-
+/* ---------- 4 แท็บ ---------- */
 const BI_METRICS = [
   ['vib', 'Vibration (mm/s)', 'vm', 'vib'],
   ['bear', 'Bearing temp (°C)', 'bm', 'bear'],
@@ -1148,7 +1092,6 @@ const BI_METRICS = [
 function biTabTrends(){
   const mets = BI_METRICS;
   if (!BI_PICK.size) {
-    // default: เลือก 3 ตัวที่เสี่ยงสุด
     const d = biData();
     d.topRisk.slice(0, 3).forEach(x => BI_PICK.add(x.m.k));
   }
@@ -1156,9 +1099,8 @@ function biTabTrends(){
   const pickButtons = M.slice(0, 40).map(m => {
     const on = BI_PICK.has(m.k);
     const dis = !on && BI_PICK.size >= 5;
-    return `<button type="button" data-bi-pick="${e(m.k)}" class="${on ? 'on' : ''}${dis ? ' dis' : ''}" ${dis ? 'disabled' : ''}>${e(m.k)}</button>`;
-  }).join('') + (M.length > 40 ? `<span class="mute" style="align-self:center;font-size:12px">… และอีก ${M.length - 40} ตัว (พิมพ์ KKS ในช่องด้านล่าง)</span>` : '');
-  // สร้าง series
+    return `<button type="button" data-bi-pick="${e(m.k)}" class="${on ? 'on' : ''}${dis ? ' dis' : ''}" ${dis ? 'disabled' : ''}>${e(biShort(m.k, 10))}</button>`;
+  }).join('') + (M.length > 40 ? `<span class="mute" style="align-self:center;font-size:12px">… และอีก ${M.length - 40} ตัว</span>` : '');
   const series = [...BI_PICK].map((k, i) => {
     const m = byK[k]; if (!m) return null;
     const h = by[k] || [];
@@ -1166,7 +1108,6 @@ function biTabTrends(){
     const colors = ['var(--acc)', 'var(--acc2)', 'var(--warn)', 'var(--bad)', 'var(--ok)'];
     return { name: m.k + ' ' + (m.n || ''), color: colors[i % colors.length], points: pts };
   }).filter(Boolean);
-  // threshold ของตัวแรก (ถ้ามี)
   const firstM = [...BI_PICK][0] ? byK[[...BI_PICK][0]] : null;
   let warn, alarm;
   if (cur[3] && firstM) {
@@ -1185,8 +1126,7 @@ function biTabTrends(){
       </label>
       <button class="btn" type="button" id="biClear">ล้างที่เลือก</button>
     </div>`;
-  const chart = biLineChart(series, { warn, alarm, w: 620, h: 240 });
-  // ตารางเทียบค่าล่าสุด
+  const chart = biLineChart(series, { warn, alarm });
   const rows = [...BI_PICK].map(k => {
     const m = byK[k]; if (!m) return '';
     const r = last[k] || {};
@@ -1195,8 +1135,8 @@ function biTabTrends(){
     return `<tr data-go="${e(k)}">
       <td>${e(m.k)}</td><td>${e(m.n || '')}</td>
       <td>${r.d ? fd(r.d) : '-'}</td>
-      <td class="bi-num"><b>${f1(r[cur[2]])}</b></td>
-      <td class="bi-num">${z ? f1(z[0]) + ' / ' + f1(z[1]) : '-'}</td>
+      <td class="bi-num"><b>${biNum(r[cur[2]])}</b></td>
+      <td class="bi-num">${z ? biNum(z[0]) + ' / ' + biNum(z[1]) : '-'}</td>
       <td>${r.d ? chip(r.lvl) : ''}</td>
     </tr>`;
   }).join('') || '<tr><td colspan="6" class="mute">เลือกมอเตอร์เพื่อดูแนวโน้ม</td></tr>';
@@ -1209,29 +1149,25 @@ function biTabTrends(){
 }
 
 function biTabCompare(){
-  // เปรียบเทียบมอเตอร์หลายตัว — ใช้ BI_PICK ร่วมกัน หรือถ้าว่างใช้ top 8
   const d = biData();
   let list = [...BI_PICK].map(k => byK[k]).filter(Boolean);
   if (!list.length) list = d.topRisk.map(x => x.m).slice(0, 8);
   const rows = list.map(m => {
     const h = by[m.k] || [];
     const r = last[m.k] || {};
-    const th = TH(m);
     const cntBad = h.filter(x => x.lvl >= 1).length;
-    const loadPct = r.load != null ? r.load : null;
     return `<tr data-go="${e(m.k)}">
       <td>${e(m.k)}</td><td>${e(m.n || '')}</td>
       <td>${r.d ? fd(r.d) : '-'}</td>
-      <td class="bi-num">${f1(r.vm)}</td>
-      <td class="bi-num">${f1(r.bm)}</td>
-      <td class="bi-num">${f1(r.wm)}</td>
-      <td class="bi-num">${f1(r.irm)}</td>
-      <td class="bi-num">${loadPct != null ? f1(loadPct) + '%' : '-'}</td>
+      <td class="bi-num">${biNum(r.vm)}</td>
+      <td class="bi-num">${biNum(r.bm)}</td>
+      <td class="bi-num">${biNum(r.wm)}</td>
+      <td class="bi-num">${biNum(r.irm)}</td>
+      <td class="bi-num">${r.load != null ? biPctStr(r.load) : '-'}</td>
       <td class="bi-num">${cntBad}</td>
       <td>${r.d ? chip(r.lvl) : ''}</td>
     </tr>`;
   }).join('') || '<tr><td colspan="10" class="mute">ไม่มีข้อมูล</td></tr>';
-  // bar charts 4 ตัวชี้วัด (Top 8)
   const top = list.slice(0, 8);
   const bar = (fn, col) => {
     const data = top.map(m => {
@@ -1239,7 +1175,7 @@ function biTabCompare(){
       const v = fn(r, m);
       return { l: m.k, v: v || 0, c: col };
     }).filter(x => x.v > 0);
-    return data.length ? biBarChart(data, { w: 300, h: 130 }) : '<div class="bi-empty">ไม่มีข้อมูล</div>';
+    return data.length ? biBarChart(data, { w: 300, h: 140 }) : '<div class="bi-empty">ไม่มีข้อมูล</div>';
   };
   return `
     <div class="bi-card">
@@ -1249,10 +1185,10 @@ function biTabCompare(){
       </thead><tbody>${rows}</tbody></table></div>
     </div>
     <div class="bi-grid two">
-      <div class="bi-card"><h3>Vibration ล่าสุด</h3>${bar((r) => r.vm, 'var(--acc)')}</div>
-      <div class="bi-card"><h3>Bearing temp ล่าสุด</h3>${bar((r) => r.bm, 'var(--warn)')}</div>
-      <div class="bi-card"><h3>Winding temp ล่าสุด</h3>${bar((r) => r.wm, 'var(--bad)')}</div>
-      <div class="bi-card"><h3>Load % ล่าสุด</h3>${bar((r) => r.load, 'var(--acc2)')}</div>
+      <div class="bi-card"><h3>Vibration ล่าสุด</h3>${bar(r => r.vm, 'var(--acc)')}</div>
+      <div class="bi-card"><h3>Bearing temp ล่าสุด</h3>${bar(r => r.bm, 'var(--warn)')}</div>
+      <div class="bi-card"><h3>Winding temp ล่าสุด</h3>${bar(r => r.wm, 'var(--bad)')}</div>
+      <div class="bi-card"><h3>Load % ล่าสุด</h3>${bar(r => r.load, 'var(--acc2)')}</div>
     </div>`;
 }
 
@@ -1278,7 +1214,7 @@ function biTabMaint(){
       <div><b>${MS.length}</b><span>รายการซ่อมทั้งหมด</span></div>
       <div class="acc2"><b>${woCount}</b><span>ใบงานทั้งหมด</span></div>
       <div class="warn"><b>${woOpen}</b><span>ใบงานที่เปิดอยู่</span></div>
-      <div class="bad"><b>${f1(d.downH)}</b><span>ชั่วโมงหยุดเครื่องรวม</span></div>
+      <div class="bad"><b>${biNum(d.downH)}</b><span>ชั่วโมงหยุดเครื่องรวม</span></div>
     </div>
     <div class="bi-grid two">
       <div class="bi-card"><h3>จำนวนงานซ่อมรายเดือน (ปี ${+d.yr + 543})</h3>${biBarChart(monthData, { w: 340, h: 150 })}</div>
@@ -1339,7 +1275,6 @@ function bi(){
     `<button type="button" data-bi-tab="${k}" class="${BI_TAB === k ? 'on' : ''}">${l}</button>`
   ).join('');
   const body =
-    BI_TAB === 'overview' ? biTabOverview() :
     BI_TAB === 'trends'   ? biTabTrends()   :
     BI_TAB === 'compare'  ? biTabCompare()  :
     BI_TAB === 'maint'    ? biTabMaint()    :
@@ -1351,7 +1286,7 @@ function bi(){
   `;
 }
 
-/* event handlers ของ BI (ใช้ event delegation แยก ไม่แตะ handler เดิม) */
+/* event handlers ของ BI */
 document.addEventListener('click', ev => {
   const tb = ev.target.closest('[data-bi-tab]');
   if (tb) { BI_TAB = tb.dataset.biTab; draw(); return; }
