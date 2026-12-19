@@ -228,6 +228,39 @@ a{color:var(--acc2)}
 /* ===== ฟิลด์หัวใบงาน ===== */
 .wo-head{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 
+/* ===== Tooltip อธิบายตัวย่อในใบงาน ===== */
+.tip{position:relative;display:inline-flex;align-items:center;gap:4px;cursor:help}
+.tip-q{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:15px;height:15px;border-radius:50%;
+  background:var(--acc-soft);color:var(--acc);
+  font-size:10px;font-weight:700;line-height:1;
+  border:1px solid var(--acc);
+  flex-shrink:0;user-select:none;
+}
+.tip:hover .tip-q,.tip:focus .tip-q{background:var(--acc);color:#fff}
+.tip-b{
+  position:absolute;left:0;top:calc(100% + 6px);z-index:60;
+  min-width:200px;max-width:280px;
+  padding:8px 10px;border-radius:8px;
+  background:#0f292e;color:#e6f4f5;
+  font-size:12px;font-weight:400;line-height:1.45;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);
+  opacity:0;visibility:hidden;transform:translateY(-4px);
+  transition:all .14s ease;pointer-events:none;white-space:normal;text-align:left;
+}
+.tip-b::before{
+  content:'';position:absolute;left:12px;top:-5px;
+  width:10px;height:10px;background:#0f292e;transform:rotate(45deg);
+}
+.tip:hover .tip-b,.tip:focus .tip-b,.tip:active .tip-b{opacity:1;visibility:visible;transform:translateY(0)}
+@media(max-width:640px){
+  .tip-b{left:50%;transform:translate(-50%,-4px);min-width:180px}
+  .tip-b::before{left:50%;margin-left:-5px}
+  .tip:hover .tip-b,.tip:focus .tip-b,.tip:active .tip-b{transform:translate(-50%,0)}
+}
+@media print{ .tip-b{display:none!important} }
+
 @media print{
   @page{size:A4;margin:9mm}
   nav,#qb,.noprint,.ov{display:none!important}
@@ -703,6 +736,117 @@ const WO_HEAD_DEFAULTS = {
 /* โลโก้ EGAT: ใช้ไฟล์ LogoEGAT-EN.png ใน repo เดียวกับ index.html (same-origin → PDF ทำงานได้) */
 const WO_LOGO_SRC = 'LogoEGAT-EN.png';
 
+/* พจนานุกรมคำอธิบายตัวย่อในใบงาน (ใช้กับ tooltip) */
+const WO_TIPS = {
+  /* ทั่วไป */
+  dept: 'แผนก/หน่วยงาน (Department) — แก้ไขได้',
+  sect: 'ส่วนงาน (Section) — แก้ไขได้',
+  jobNo: 'หมายเลขงาน (Job No.)',
+  woNo: 'หมายเลขใบงาน (Work Order No.)',
+  idNo: 'หมายเลขอุปกรณ์/เอกสาร (ID No.)',
+  from: 'วันที่เริ่มงาน',
+  to: 'วันที่สิ้นสุดงาน',
+  /* Nameplate */
+  'np.freq': 'ความถี่ของไฟฟ้า (Hz) เช่น 50 Hz',
+  'np.pole': 'จำนวนขั้วแม่เหล็ก (Pole) ของมอเตอร์',
+  'np.sf': 'Service Factor — ตัวคูณการใช้งานเกินพิกัด เช่น 1.15',
+  'np.trise': 'อุณหภูมิที่ยอมให้สูงขึ้น (Temperature rise) หน่วย K หรือ °C',
+  'np.amb': 'อุณหภูมิแวดล้อมขณะใช้งาน (Ambient temperature °C)',
+  'np.seal': 'ชนิด/เบอร์ซีลกันน้ำมัน (Seal type/number)',
+  'np.inst': 'ลักษณะการติดตั้ง: Horizontal (นอน) / Vertical (ตั้ง)',
+  'np.conn': 'การต่อขดลวด: Star (ดาว) / Delta (สามเหลี่ยม)',
+  'np.rot': 'ทิศทางการหมุน: CW (ตามเข็ม) / CCW (ทวนเข็ม)',
+  /* Operation Test */
+  'b.nl.date': 'วันที่ทดสอบ No-Load ก่อนซ่อม',
+  'b.ol.date': 'วันที่ทดสอบ On-Load ก่อนซ่อม',
+  'a.nl.date': 'วันที่ทดสอบ No-Load หลังซ่อม',
+  'a.ol.date': 'วันที่ทดสอบ On-Load หลังซ่อม',
+  'vuv': 'แรงดันระหว่างเฟส U-V (โวลต์)',
+  'vvw': 'แรงดันระหว่างเฟส V-W (โวลต์)',
+  'vwu': 'แรงดันระหว่างเฟส W-U (โวลต์)',
+  'iu': 'กระแสเฟส U (แอมป์)',
+  'iv': 'กระแสเฟส V (แอมป์)',
+  'iw': 'กระแสเฟส W (แอมป์)',
+  'nv': 'ความสั่นสะเทือนแนวตั้ง (Vertical) ที่ด้าน NDE (mm/s)',
+  'nh': 'อุณหภูมิเรือนตลับลูกปืน (Housing temp) ด้าน NDE (°C)',
+  'na': 'ความสั่นสะเทือนแนวแกน (Axial) ด้าน NDE (mm/s)',
+  'dv': 'ความสั่นสะเทือนแนวตั้ง (Vertical) ที่ด้าน DE (mm/s)',
+  'dh': 'อุณหภูมิเรือนตลับลูกปืน (Housing temp) ด้าน DE (°C)',
+  'da': 'ความสั่นสะเทือนแนวแกน (Axial) ด้าน DE (mm/s)',
+  'tde': 'อุณหภูมิตลับลูกปืนด้าน DE (°C)',
+  'tnde': 'อุณหภูมิตลับลูกปืนด้าน NDE (°C)',
+  /* Insulation Resistance */
+  'irv': 'แรงดันทดสอบฉนวน (Vdc) เช่น 500V, 1000V',
+  'irc.ug': 'ฉนวนเฟส U ต่อกราวด์ (ฝั่ง Cable) หน่วย MΩ',
+  'irc.vg': 'ฉนวนเฟส V ต่อกราวด์ (ฝั่ง Cable) หน่วย MΩ',
+  'irc.wg': 'ฉนวนเฟส W ต่อกราวด์ (ฝั่ง Cable) หน่วย MΩ',
+  'irc.uvwg': 'ฉนวน 3 เฟสต่อกราวด์ (ฝั่ง Cable) หน่วย MΩ',
+  'irc.uv': 'ฉนวนระหว่างเฟส U-V (ฝั่ง Cable) หน่วย MΩ',
+  'irc.vw': 'ฉนวนระหว่างเฟส V-W (ฝั่ง Cable) หน่วย MΩ',
+  'irc.wu': 'ฉนวนระหว่างเฟส W-U (ฝั่ง Cable) หน่วย MΩ',
+  'irw.ug': 'ฉนวนเฟส U ต่อกราวด์ (ฝั่ง Winding) หน่วย MΩ',
+  'irw.vg': 'ฉนวนเฟส V ต่อกราวด์ (ฝั่ง Winding) หน่วย MΩ',
+  'irw.wg': 'ฉนวนเฟส W ต่อกราวด์ (ฝั่ง Winding) หน่วย MΩ',
+  'irw.uvwg': 'ฉนวน 3 เฟสต่อกราวด์ (ฝั่ง Winding) หน่วย MΩ',
+  'irw.uv': 'ฉนวนระหว่างเฟส U-V (ฝั่ง Winding) หน่วย MΩ',
+  'irw.vw': 'ฉนวนระหว่างเฟส V-W (ฝั่ง Winding) หน่วย MΩ',
+  'irw.wu': 'ฉนวนระหว่างเฟส W-U (ฝั่ง Winding) หน่วย MΩ',
+  'shv': 'แรงดันของ Space heater (V)',
+  'shi': 'ฉนวนของ Space heater (MΩ)',
+  /* Winding R/L */
+  'ruv': 'ความต้านทานขดลวดระหว่างเฟส U-V (Ω)',
+  'rvw': 'ความต้านทานขดลวดระหว่างเฟส V-W (Ω)',
+  'rwu': 'ความต้านทานขดลวดระหว่างเฟส W-U (Ω)',
+  'luv': 'ความเหนี่ยวนำขดลวดระหว่างเฟส U-V (mH)',
+  'lvw': 'ความเหนี่ยวนำขดลวดระหว่างเฟส V-W (mH)',
+  'lwu': 'ความเหนี่ยวนำขดลวดระหว่างเฟส W-U (mH)',
+  /* Inspection */
+  'i.0': 'ตัวเรือน/โครงมอเตอร์ (Frame)',
+  'i.1': 'ฝาหน้า/ฝาหลัง (Front/Back End Bracket)',
+  'i.2': 'ขาตั้ง/ขายึด (Feet / Leg)',
+  'i.3': 'รูอัดจาระบี (Grease Inlet)',
+  'i.4': 'รูระบายจาระบี (Grease Draining)',
+  'i.5': 'ฝาครอบพัดลม (Fan Cover)',
+  'i.6': 'ใบพัดลม (Fan Blade)',
+  'i.7': 'อื่นๆ (1)',
+  'i.8': 'กล่องขั้วต่อ/ขั้วต่อ (Terminal / Terminal Box)',
+  'i.9': 'การต่อขดลวด (Winding Connection)',
+  'i.10': 'ฮีตเตอร์กันชื้น (Space Heater)',
+  'i.11': 'ข้องต่อ/คัปปลิง (Coupling)',
+  'i.12': 'แผ่นฐาน (Base Plate)',
+  'i.13': 'ฐานราก (Foundation)',
+  'i.14': 'โรเตอร์ (Rotor)',
+  'i.15': 'อื่นๆ (2)',
+  /* Replacement */
+  'rp.rew': 'ระบุว่ามีการพันขดลวดใหม่หรือไม่ (Yes/No)',
+  'rp.bn': 'รุ่น/เบอร์ตลับลูกปืนด้าน NDE',
+  'rp.bd': 'รุ่น/เบอร์ตลับลูกปืนด้าน DE',
+  'rp.vs': 'ซีลกันฝุ่น/น้ำแบบ V-ring (V-Seal)',
+  'rp.os': 'ซีลกันน้ำมัน (Oil seal)',
+  'rp.ot': 'อื่นๆ (Other)',
+  'rp.shn': 'เส้นผ่านศูนย์กลางเพลาด้าน NDE (mm)',
+  'rp.shd': 'เส้นผ่านศูนย์กลางเพลาด้าน DE (mm)',
+  'rp.hon': 'เส้นผ่านศูนย์กลางเบ้าตลับลูกปืนด้าน NDE (mm)',
+  'rp.hod': 'เส้นผ่านศูนย์กลางเบ้าตลับลูกปืนด้าน DE (mm)',
+  /* อื่นๆ */
+  parts: 'รายการอะไหล่ บรรทัดละ 1 รายการ: ชื่อ | จำนวน | Part No. | ราคา/หน่วย',
+  dev: 'เครื่องมือวัดที่ใช้ เช่น Insulation Tester Fluke 1507 S/N ...',
+  'rm.b': 'หมายเหตุ/อาการก่อนซ่อม',
+  'rm.a': 'หมายเหตุ/คอมเมนต์หลังซ่อม',
+  'sg.t': 'ชื่อผู้ทดสอบ (Tested by)',
+  'sg.i': 'ชื่อผู้ตรวจสอบ (Inspected by)',
+  'sg.p': 'ชื่อผู้อนุมัติ (Approved by)',
+  'sg.td': 'วันที่ทดสอบ',
+  'sg.id': 'วันที่ตรวจสอบ',
+  'sg.pd': 'วันที่อนุมัติ'
+};
+/* สร้าง tooltip: คืน HTML เครื่องหมาย ? + กล่องคำอธิบาย */
+function tip(k){
+  const t = WO_TIPS[k];
+  if (!t) return '';
+  return `<span class="tip-q" tabindex="0" role="button" aria-label="${e(t)}">?</span><span class="tip-b">${e(t)}</span>`;
+}
+
 const shrink = f => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { const k = Math.min(1, 1280 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = i.width * k; c.height = i.height * k; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .75)); }; i.onerror = no; i.src = u; });
 let WOS = [], W = null;
 const WT = ['MO','MI','YI','CM','CI','WI','RE-W'];
@@ -714,14 +858,15 @@ const RPF = [['rew','Rewinding','sel:,Yes,No'],['bn','Bearing NDE No.'],['bd','B
 const todayS = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const fi = (k, l, t) => {
   const v = W.d[k] ?? '';
-  if (t === 'area') return `<label>${l}<textarea data-p="${k}" rows="3">${e(v)}</textarea></label>`;
-  if (t && t.startsWith('sel:')) return `<label>${l}<select data-p="${k}">${t.slice(4).split(',').map(o => `<option ${o === v ? 'selected' : ''}>${e(o)}</option>`).join('')}</select></label>`;
-  return `<label>${l}<input data-p="${k}" value="${e(v)}" ${t === 'date' ? 'type="date"' : ''}></label>`;
+  const label = `<span class="tip">${l}${tip(k)}</span>`;
+  if (t === 'area') return `<label>${label}<textarea data-p="${k}" rows="3">${e(v)}</textarea></label>`;
+  if (t && t.startsWith('sel:')) return `<label>${label}<select data-p="${k}">${t.slice(4).split(',').map(o => `<option ${o === v ? 'selected' : ''}>${e(o)}</option>`).join('')}</select></label>`;
+  return `<label>${label}<input data-p="${k}" value="${e(v)}" ${t === 'date' ? 'type="date"' : ''}></label>`;
 };
-const gg = (h, a) => `<h3 style="margin:14px 0 6px">${h}</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">${a}</div>`;
+const gg = (h, a, k) => `<h3 style="margin:14px 0 6px">${k ? `<span class="tip">${h}${tip(k)}</span>` : h}</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">${a}</div>`;
 function wstage(s, t) {
   return `<div class="card"><h3>${t}</h3>` + [['nl','No-Load'],['ol','On-Load']].map(([x, l]) => gg('ทดสอบ ' + l, fi(`${s}.${x}.date`, 'วันที่', 'date') + OPF.map(([k, lb]) => fi(`${s}.${x}.${k}`, lb)).join(''))).join('')
-    + gg('Insulation Resistance (MΩ)', fi(`${s}.irv`, 'Test volt (Vdc)') + IRK.map(([k, lb]) => fi(`${s}.irc.${k}`, 'Cable ' + lb)).join('') + IRK.map(([k, lb]) => fi(`${s}.irw.${k}`, 'Winding ' + lb)).join('') + fi(`${s}.shv`, 'Heater V') + fi(`${s}.shi`, 'Heater IR'))
+    + gg('Insulation Resistance (MΩ)', fi(`${s}.irv`, 'Test volt (Vdc)') + IRK.map(([k, lb]) => fi(`${s}.irc.${k}`, 'Cable ' + lb)).join('') + IRK.map(([k, lb]) => fi(`${s}.irw.${k}`, 'Winding ' + lb)).join('') + fi(`${s}.shv`, 'Heater V') + fi(`${s}.shi`, 'Heater IR'), 'irv')
     + gg('Winding Resistance / Inductance', WRF.map(([k, lb]) => fi(`${s}.${k}`, lb)).join('')) + '</div>';
 }
 function woList(m) {
@@ -745,8 +890,8 @@ function woForm() {
   <div class="card"><h3>หัวใบงาน (ปรากฏบนเอกสารพิมพ์/PDF)</h3>
   <div style="margin-bottom:10px"><img src="${WO_LOGO_SRC}" alt="EGAT" style="height:50px;max-width:100%;display:block"></div>
   <div class="wo-head">
-    <label>Department<input data-p="dept" value="${e(dept)}"></label>
-    <label>Section<input data-p="sect" value="${e(sect)}"></label>
+    <label><span class="tip">Department${tip('dept')}</span><input data-p="dept" value="${e(dept)}"></label>
+    <label><span class="tip">Section${tip('sect')}</span><input data-p="sect" value="${e(sect)}"></label>
   </div>
   <p class="mute" style="margin:8px 0 0">โลโก้ EGAT คงที่ (ไม่สามารถแก้ไขได้) — แก้ไข Department/Section ได้ตามต้องการ</p></div>
   <div class="card"><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><label>ประเภทงาน<select id="wty">${WT.map(t => `<option ${t === W.ty ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>สถานะ<select id="wst"><option value="open" ${W.st !== 'closed' ? 'selected' : ''}>เปิดงาน</option><option value="closed" ${W.st === 'closed' ? 'selected' : ''}>ปิดงาน</option></select></label>${fi('jobNo', 'Job No.')}${fi('woNo', 'WO No.')}${fi('idNo', 'ID No.')}${fi('from', 'วันเริ่ม', 'date')}${fi('to', 'ถึงวันที่', 'date')}</div></div>
@@ -755,7 +900,7 @@ function woForm() {
   <div class="card"><h3>ตรวจสภาพ (Inspection)</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${INS.map((n, i) => fi('i.' + i, n, 'sel:,ปกติ,ผิดปกติ')).join('')}</div>${fi('rm.b', 'Remarks (ก่อนซ่อม)', 'area')}</div>
   ${wstage('a', 'หลังซ่อม (After)')}
   <div class="card"><h3>งานเปลี่ยน / ซ่อม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">${RPF.map(([k, l, t]) => fi('rp.' + k, l, t)).join('')}</div>
-  <label>รายการอะไหล่ (บรรทัดละ 1 รายการ: ชื่อ | จำนวน | Part No. | ราคา/หน่วย)<textarea data-p="parts" rows="4" placeholder="Bearing DE 6313ZZ | 1 EA | |">${e(W.d.parts || '')}</textarea></label>
+  <label><span class="tip">รายการอะไหล่ (บรรทัดละ 1 รายการ: ชื่อ | จำนวน | Part No. | ราคา/หน่วย)${tip('parts')}</span><textarea data-p="parts" rows="4" placeholder="Bearing DE 6313ZZ | 1 EA | |">${e(W.d.parts || '')}</textarea></label>
   ${fi('dev', 'เครื่องมือวัด (เช่น Insulation Tester: Fluke 1507 S/N ...)', 'area')}${fi('rm.a', 'Remarks / Comment (หลังซ่อม)', 'area')}</div>
   <div class="card"><h3>ผู้ลงนาม</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${[['t', 'Tested by'], ['i', 'Inspected by'], ['p', 'Approved by']].map(([k, l]) => `<div>${fi('sg.' + k, l)}${fi('sg.' + k + 'd', l + ' วันที่', 'date')}<label>ลายเซ็น (เซ็นบนหน้าจอ)</label><canvas data-pad="sg.${k}.img" width="300" height="100" style="width:100%;max-width:300px;height:100px;border:1px solid var(--line);border-radius:6px;background:#fff;touch-action:none"></canvas><button class="btn" type="button" data-padx="sg.${k}.img" style="margin-top:4px">ล้างลายเซ็น</button> <label class="btn" style="margin-top:4px">เพิ่มไฟล์ลายเซ็น<input type="file" accept="image/*" hidden data-sgf="sg.${k}.img"></label></div>`).join('')}</div></div>
   ${photoCard()}
