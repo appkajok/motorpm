@@ -332,6 +332,22 @@ th.sortable:not(.asc):not(.desc) .arr::after{content:''}
 .th-pager button.nav{font-size:15px;line-height:1}
 .th-info{font-size:13px;color:var(--mute);text-align:center;margin-top:6px}
 
+/* ===== เอกสารแนบ (Drawing/Manual/Wiring) ===== */
+.mf-list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.mf-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);
+  background:var(--bg);
+}
+.mf-item .mf-ico{font-size:20px;flex-shrink:0}
+.mf-item .mf-meta{flex:1;min-width:0}
+.mf-item .mf-name{font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mf-item .mf-type{font-size:11.5px;color:var(--mute)}
+.mf-item .btn{min-height:34px;padding:4px 12px;font-size:12.5px}
+.mf-add{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+.mf-add>*{flex:1;min-width:160px}
+.mf-add .btn{flex:0 0 auto;min-width:auto}
+
 @media print{
   @page{size:A4;margin:9mm}
   nav,#qb,.noprint,.ov{display:none!important}
@@ -440,8 +456,8 @@ let MS = [], PH = {}, PC = {}, E = '', busy = 0, R = 'bi'; const stk = []; const
 const chips = ['ปกติ','เฝ้าระวัง','เกินเกณฑ์'];
 const chip = l => `<span class="chip l${l}">${chips[l]}</span>`;
 
-/* state ของ pagination + sort ทะเบียนมอเตอร์ */
-let RG_PAGE = 1, RG_SIZE = 50, RG_SORT = { key:'', dir:0 }; // dir: 0=ปกติ, 1=น้อย→มาก, 2=มาก→น้อย
+let RG_PAGE = 1, RG_SIZE = 50, RG_SORT = { key:'', dir:0 };
+let MF_FILES = null;
 
 function enrich(r) {
   const m = byK[r.k] || {};
@@ -466,6 +482,7 @@ function rebuild() {
 
 function draw() {
   const r = route();
+  if (r !== 'edit') MF_FILES = null;
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.r === (r === 'cfg' ? 'cfg' : byK[r] || r === 'edit' || r === 'wo' || r === 'pr' ? 'reg' : r)));
   let h = err ? `<div class="msg">${e(err)}</div>` : '';
   if (!getApi()) { app.innerHTML = h + '<div class="msg">ไม่พบลิงก์ API ในไฟล์ index.html</div>'; return; }
@@ -511,7 +528,6 @@ document.addEventListener('click', async ev => {
     if (RG_SORT.dir === 0) RG_SORT.key = '';
     RG_PAGE = 1;
     regRows();
-    /* update class หัวตาราง */
     document.querySelectorAll('th.sortable').forEach(th => {
       th.classList.remove('asc','desc');
       if (th.dataset.sort === RG_SORT.key) {
@@ -533,6 +549,27 @@ document.addEventListener('click', async ev => {
     regRows();
     return;
   }
+  /* ---- เอกสารแนบ: เพิ่ม ---- */
+  const mfAdd = ev.target.closest('#mfAdd');
+  if (mfAdd) {
+    const name = $('#mfName').value.trim();
+    const type = $('#mfType').value;
+    const id = $('#mfId').value.trim();
+    if (!name || !id) { await dlg('ข้อมูลไม่ครบ', 'กรอกชื่อไฟล์และ FileId', { cancel: 0 }); return; }
+    if (!MF_FILES) MF_FILES = parseFiles(byK[E].files).slice();
+    MF_FILES.push({ id, name, type });
+    draw();
+    return;
+  }
+  /* ---- เอกสารแนบ: ลบ ---- */
+  const mfDel = ev.target.closest('[data-mf-del]');
+  if (mfDel) {
+    const i = +mfDel.dataset.mfDel;
+    if (!MF_FILES) MF_FILES = parseFiles(byK[E].files).slice();
+    MF_FILES.splice(i, 1);
+    draw();
+    return;
+  }
 });
 
 document.addEventListener('input', ev => {
@@ -542,7 +579,7 @@ document.addEventListener('input', ev => {
   const f = ev.target.dataset.f;
   if (f) {
     F[f] = ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value;
-    RG_PAGE = 1;   // reset หน้า 1
+    RG_PAGE = 1;
     regRows();
   }
   if (ev.target.id === 'rgSize') {
@@ -658,8 +695,28 @@ const comp = m => Math.round(REQ.filter(k => m[k] != null && m[k] !== '').length
 const opt = k => [...new Set(ALL.map(m => m[k]).filter(Boolean))].sort();
 const FLD = [['ไฟฟ้า',[['kw','กำลัง kW'],['v','แรงดัน V'],['a','กระแส A'],['rpm','รอบ rpm'],['pf','PF'],['ac','AC/DC'],['ins','Insulation'],['ip','IP'],['fr','Frame'],['abb','ABB type']]],['เครื่องกล',[['bde','Bearing DE'],['bnd','Bearing NDE'],['lu','จาระบี'],['rg','Regrease'],['gr','ปริมาณ g/bearing'],['wt','น้ำหนัก kg']]],['ผู้ผลิตและการติดตั้ง',[['ven','ผู้ผลิต'],['mod','รุ่น'],['sn','Serial'],['loc','ตำแหน่ง'],['sh','Space heater'],['br','Breaker']]]];
 
+/* ---- เอกสารแนบต่อมอเตอร์ ---- */
+function parseFiles(v) {
+  if (!v) return [];
+  if (Array.isArray(v)) return v;
+  try { const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch(e) { return []; }
+}
+function viewUrl(id) { return `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`; }
+function dlUrl(id) { return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`; }
+function fileIcon(t) {
+  const k = String(t || '').toLowerCase();
+  if (k.includes('dwg') || k.includes('draw')) return '📐';
+  if (k.includes('man') || k.includes('datasheet')) return '📘';
+  if (k.includes('wir') || k.includes('conn')) return '🔌';
+  return '📄';
+}
+
 function np(m) {
-  return `<div class="card"><div class="row"><div><b>${e(m.k)}</b><br><span class="mute">ข้อมูลครบ ${comp(m)}%</span></div><label class="ck"><input type="checkbox" data-plan="${e(m.k)}" ${m.pm === 'Y' ? 'checked' : ''}>อยู่ในแผน PM</label><button class="btn" data-e="${e(m.k)}" data-go="edit">แก้ไขข้อมูล</button></div>${FLD.map(([t, fs]) => `<h3 style="margin-top:12px">${t}</h3><div class="g">${fs.map(([k, l]) => `<div class="mute">${l}<br><b style="color:var(--ink)">${m[k] != null && m[k] !== '' ? e(m[k]) : '-'}</b></div>`).join('')}</div>`).join('')}</div>`;
+  const files = parseFiles(m.files);
+  return `<div class="card"><div class="row"><div><b>${e(m.k)}</b><br><span class="mute">ข้อมูลครบ ${comp(m)}%</span></div><label class="ck"><input type="checkbox" data-plan="${e(m.k)}" ${m.pm === 'Y' ? 'checked' : ''}>อยู่ในแผน PM</label><button class="btn" data-e="${e(m.k)}" data-go="edit">แก้ไขข้อมูล</button></div>${FLD.map(([t, fs]) => `<h3 style="margin-top:12px">${t}</h3><div class="g">${fs.map(([k, l]) => `<div class="mute">${l}<br><b style="color:var(--ink)">${m[k] != null && m[k] !== '' ? e(m[k]) : '-'}</b></div>`).join('')}</div>`).join('')}
+  <h3 style="margin-top:14px">📎 เอกสารแนบ (Drawing / Manual / Wiring)</h3>
+  ${files.length ? `<div class="mf-list">${files.map(f => `<div class="mf-item"><span class="mf-ico">${fileIcon(f.type)}</span><div class="mf-meta"><div class="mf-name">${e(f.name)}</div><div class="mf-type">${e(f.type || 'doc')}</div></div><a class="btn" href="${viewUrl(f.id)}" target="_blank" rel="noopener">👁 ดู</a><a class="btn" href="${dlUrl(f.id)}" target="_blank" rel="noopener" download>⬇ โหลด</a></div>`).join('')}</div>` : '<p class="mute">ยังไม่มีเอกสารแนบ — เพิ่มได้ที่หน้า "แก้ไขข้อมูล"</p>'}
+  </div>`;
 }
 function detail(m) {
   const base = (by[m.k] || []).length ? detail0(m) : `<div class="row"><button class="btn" data-back>‹ กลับ</button><button class="btn p" data-go="new" data-pre="${e(m.k)}">บันทึก PM ตัวนี้</button></div><h2 style="margin-top:0">${e(m.n)}</h2>${np(m)}<div class="card mute">ยังไม่มีประวัติ PM</div>`;
@@ -714,7 +771,6 @@ function regRows() {
   const s = F.q.toLowerCase();
   let L = ALL.filter(m => (!F.v || m.ven === F.v) && (!F.l || m.loc === F.l) && (!F.i || m.ins === F.i) && (!F.pm || m.pm === 'Y') && (!F.gap || comp(m) < 100) && (!s || [m.k, m.n, m.sn, m.mod].join(' ').toLowerCase().includes(s)));
 
-  /* ---- sort ---- */
   if (RG_SORT.key && RG_SORT.dir) {
     const key = RG_SORT.key, dir = RG_SORT.dir === 1 ? 1 : -1;
     const cmp = (a, b) => {
@@ -745,7 +801,6 @@ function regRows() {
     <td>${comp(m)}%</td><td>${m.pm === 'Y' ? 'ใช่' : '-'}</td>
   </tr>`).join('') || `<tr><td colspan="10" class="mute">ไม่พบข้อมูล</td></tr>`;
 
-  /* ---- pager ---- */
   const pager = $('#rgPager');
   if (pager) {
     const btn = (lbl, v, dis=false, on=false, nav=false) =>
@@ -753,7 +808,6 @@ function regRows() {
     let h = '';
     h += btn('⏮', 'first', RG_PAGE === 1, false, true);
     h += btn('‹', 'prev', RG_PAGE === 1, false, true);
-    /* เลขหน้า: แสดงรอบๆ หน้าปัจจุบัน */
     const show = new Set([1, pages]);
     for (let i = RG_PAGE - 2; i <= RG_PAGE + 2; i++) if (i >= 1 && i <= pages) show.add(i);
     const arr = [...show].sort((a,b) => a - b);
@@ -903,7 +957,21 @@ const TF = [['vw','Vib เฝ้าระวัง mm/s',T.vib[0]],['va','Vib �
 const EF = [['n','ชื่อ'],...FLD.flatMap(x => x[1]),['br','Breaker']], LAB = {}; [...EF, ...TF].forEach(x => LAB[x[0]] = x[1]);
 function edit(m) {
   if (!m) return '<div class="card">ไม่พบมอเตอร์</div>';
-  return `<div class="row"><button class="btn" data-back>‹ ยกเลิก</button></div><h2 style="margin-top:0">แก้ไขข้อมูล ${e(m.k)} <span class="mute">(ครบ ${comp(m)}%)</span></h2><div class="card"><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${EF.map(([k, l]) => `<label>${l}<input data-ef="${k}" inputmode="${NUM.includes(k) ? 'decimal' : 'text'}" value="${e(m[k] ?? '')}"></label>`).join('')}</div></div><div class="card"><h3>เกณฑ์เตือนของมอเตอร์ตัวนี้</h3><p class="mute">เว้นว่าง = ใช้ค่ามาตรฐาน</p><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${TF.map(([k, l, d]) => `<label>${l}<input type="number" step="any" data-ef="${k}" value="${e(m[k] ?? '')}" placeholder="${d}"></label>`).join('')}</div></div><div class="row"><button class="btn p" id="esave">บันทึกการแก้ไข</button><button class="btn" id="enext">ข้อมูลไม่ครบตัวถัดไป ›</button></div>`;
+  const files = MF_FILES || parseFiles(m.files);
+  return `<div class="row"><button class="btn" data-back>‹ ยกเลิก</button></div><h2 style="margin-top:0">แก้ไขข้อมูล ${e(m.k)} <span class="mute">(ครบ ${comp(m)}%)</span></h2>
+  <div class="card"><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${EF.map(([k, l]) => `<label>${l}<input data-ef="${k}" inputmode="${NUM.includes(k) ? 'decimal' : 'text'}" value="${e(m[k] ?? '')}"></label>`).join('')}</div></div>
+  <div class="card"><h3>เกณฑ์เตือนของมอเตอร์ตัวนี้</h3><p class="mute">เว้นว่าง = ใช้ค่ามาตรฐาน</p><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${TF.map(([k, l, d]) => `<label>${l}<input type="number" step="any" data-ef="${k}" value="${e(m[k] ?? '')}" placeholder="${d}"></label>`).join('')}</div></div>
+  <div class="card"><h3>📎 เอกสารแนบ (Drawing / Manual / Wiring)</h3>
+    <p class="mute">ใส่ FileId ของ Google Drive — กด "👁 ดู" เพื่อเปิดดู / "⬇ โหลด" เพื่อดาวน์โหลด</p>
+    <div class="mf-list" id="mfList">${files.map((f, i) => `<div class="mf-item"><span class="mf-ico">${fileIcon(f.type)}</span><div class="mf-meta"><div class="mf-name">${e(f.name)}</div><div class="mf-type">${e(f.type || 'doc')}</div></div><a class="btn" href="${viewUrl(f.id)}" target="_blank" rel="noopener">👁 ดู</a><a class="btn" href="${dlUrl(f.id)}" target="_blank" rel="noopener" download>⬇ โหลด</a><button class="btn" type="button" data-mf-del="${i}">ลบ</button></div>`).join('') || '<p class="mute">ยังไม่มีไฟล์</p>'}</div>
+    <div class="mf-add">
+      <label>ชื่อไฟล์<input id="mfName" placeholder="Drawing 14BAA20AN001.pdf"></label>
+      <label>ประเภท<select id="mfType"><option value="dwg">Drawing</option><option value="man">Manual / Datasheet</option><option value="wir">Wiring Diagram</option><option value="doc">อื่นๆ</option></select></label>
+      <label>FileId (Drive)<input id="mfId" placeholder="1AbC..."></label>
+      <button class="btn p" type="button" id="mfAdd">เพิ่ม</button>
+    </div>
+  </div>
+  <div class="row"><button class="btn p" id="esave">บันทึกการแก้ไข</button><button class="btn" id="enext">ข้อมูลไม่ครบตัวถัดไป ›</button></div>`;
 }
 async function esave() {
   const m = byK[E], ch = {}, ln = [], bad = [];
@@ -912,17 +980,22 @@ async function esave() {
     if (NUM.includes(k)) { if (v !== '' && isNaN(+v)) { bad.push(LAB[k]); return; } v = v === '' ? '' : +v; }
     if (String(v) !== String(m[k] ?? '')) { ch[k] = v; ln.push(`${LAB[k]}: ${e(m[k] ?? '-')} → ${e(v === '' ? '-' : v)}`); }
   });
+  /* เอกสารแนบ */
+  if (MF_FILES && JSON.stringify(MF_FILES) !== JSON.stringify(parseFiles(m.files))) {
+    ch.files = JSON.stringify(MF_FILES);
+    ln.push(`เอกสารแนบ: ${parseFiles(m.files).length} → ${MF_FILES.length} ไฟล์`);
+  }
   if (bad.length) { await dlg('ค่าไม่ถูกต้อง', 'ต้องเป็นตัวเลข: ' + e(bad.join(', ')), { cancel: 0 }); return; }
   if (!ln.length) { await dlg('ไม่มีการเปลี่ยนแปลง', 'ยังไม่ได้แก้ข้อมูลใดเลย', { cancel: 0 }); return; }
   if (!await dlg('ยืนยันการแก้ไข ' + e(m.k), ln.join('<br>'))) return;
   if (!navigator.onLine) { await dlg('ออฟไลน์', 'การแก้ข้อมูลทะเบียนต้องมีสัญญาณอินเทอร์เน็ต', { cancel: 0 }); return; }
-  try { await gs('updateMotor', m.k, ch); await dlg('บันทึกแล้ว', 'แก้ไขข้อมูลเรียบร้อย', { cancel: 0 }); await load(); R = m.k; window.scrollTo(0, 0); draw(); }
+  try { await gs('updateMotor', m.k, ch); await dlg('บันทึกแล้ว', 'แก้ไขข้อมูลเรียบร้อย', { cancel: 0 }); await load(); MF_FILES = null; R = m.k; window.scrollTo(0, 0); draw(); }
   catch (x) { await dlg('บันทึกไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
 }
 function enext() {
   const i = ALL.findIndex(x => x.k === E), nx = ALL.slice(i + 1).find(x => comp(x) < 100) || ALL.find(x => comp(x) < 100);
   if (!nx) { dlg('ครบทุกตัวแล้ว', 'ไม่มีมอเตอร์ที่ข้อมูลไม่ครบ', { cancel: 0 }); return; }
-  E = nx.k; window.scrollTo(0, 0); draw();
+  E = nx.k; MF_FILES = null; window.scrollTo(0, 0); draw();
 }
 
 let DY = new Date().getFullYear(), DM = 0;
@@ -941,14 +1014,10 @@ function mon() {
 }
 
 // ===== ใบงานซ่อม / Inspection Sheet =====
-const WO_HEAD_DEFAULTS = {
-  dept: 'กบรม1-ฟ.',
-  sect: 'หบฟม1-ฟ.'
-};
+const WO_HEAD_DEFAULTS = { dept: 'กบรม1-ฟ.', sect: 'หบฟม1-ฟ.' };
 const WO_LOGO_SRC = 'LogoEGAT-EN.png';
 const MAX_WO_PHOTOS = 6;
 
-/* พจนานุกรมคำอธิบายตัวย่อในใบงาน (ใช้กับ tooltip) */
 const WO_TIPS = {
   dept: 'แผนก/หน่วยงาน (Department) — แก้ไขได้',
   sect: 'ส่วนงาน (Section) — แก้ไขได้',
