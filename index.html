@@ -205,7 +205,6 @@ a{color:var(--acc2)}
   text-overflow:ellipsis;
   white-space:nowrap;
 }
-/* กันเนื้อหาเกินหน้า 2 */
 .pv > div{
   page-break-inside:avoid;
   break-inside:avoid;
@@ -310,6 +309,28 @@ a{color:var(--acc2)}
   .tip:hover .tip-b,.tip:focus .tip-b,.tip:active .tip-b{transform:translate(-50%,0)}
 }
 @media print{ .tip-b{display:none!important} }
+
+/* ===== ตัวเรียงลำดับ + Pagination (ทะเบียนมอเตอร์) ===== */
+th.sortable{cursor:pointer;user-select:none;transition:background .14s ease;position:relative}
+th.sortable:hover{background:color-mix(in srgb,var(--acc) 18%,var(--acc-soft))}
+th.sortable .arr{display:inline-block;margin-left:4px;font-size:10px;color:var(--acc);font-weight:700}
+th.sortable.asc .arr::after{content:'▲'}
+th.sortable.desc .arr::after{content:'▼'}
+th.sortable:not(.asc):not(.desc) .arr::after{content:''}
+.th-ctrl{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
+.th-ctrl .row{margin:0;flex:1;min-width:auto}
+.th-ctrl .row>*{min-width:auto}
+.th-pager{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.th-pager button{
+  min-width:36px;height:36px;padding:0 10px;border-radius:8px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);
+  font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:all .14s ease;
+}
+.th-pager button:hover:not(:disabled){border-color:var(--acc);color:var(--acc)}
+.th-pager button.on{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;border-color:transparent}
+.th-pager button:disabled{opacity:.4;cursor:not-allowed}
+.th-pager button.nav{font-size:15px;line-height:1}
+.th-info{font-size:13px;color:var(--mute);text-align:center;margin-top:6px}
 
 @media print{
   @page{size:A4;margin:9mm}
@@ -419,6 +440,9 @@ let MS = [], PH = {}, PC = {}, E = '', busy = 0, R = 'bi'; const stk = []; const
 const chips = ['ปกติ','เฝ้าระวัง','เกินเกณฑ์'];
 const chip = l => `<span class="chip l${l}">${chips[l]}</span>`;
 
+/* state ของ pagination + sort ทะเบียนมอเตอร์ */
+let RG_PAGE = 1, RG_SIZE = 50, RG_SORT = { key:'', dir:0 }; // dir: 0=ปกติ, 1=น้อย→มาก, 2=มาก→น้อย
+
 function enrich(r) {
   const m = byK[r.k] || {};
   r.vm = mx(r.v); r.irm = mx(r.ir); r.wm = mx(r.w); r.bm = mx(r.b); r.im = mx(r.i);
@@ -477,6 +501,38 @@ document.addEventListener('click', async ev => {
   if (ev.target.closest('[data-back]')) { R = stk.pop() || 'bi'; draw(); }
   if (ev.target.closest('#save')) save();
   if (ev.target.closest('#fill')) fill();
+
+  /* ---- sort หัวตาราง ---- */
+  const sh = ev.target.closest('[data-sort]');
+  if (sh) {
+    const k = sh.dataset.sort;
+    if (RG_SORT.key !== k) RG_SORT = { key:k, dir:1 };
+    else RG_SORT.dir = RG_SORT.dir === 0 ? 1 : RG_SORT.dir === 1 ? 2 : 0;
+    if (RG_SORT.dir === 0) RG_SORT.key = '';
+    RG_PAGE = 1;
+    regRows();
+    /* update class หัวตาราง */
+    document.querySelectorAll('th.sortable').forEach(th => {
+      th.classList.remove('asc','desc');
+      if (th.dataset.sort === RG_SORT.key) {
+        if (RG_SORT.dir === 1) th.classList.add('asc');
+        if (RG_SORT.dir === 2) th.classList.add('desc');
+      }
+    });
+    return;
+  }
+  /* ---- pagination ---- */
+  const pg = ev.target.closest('[data-pg]');
+  if (pg) {
+    const v = pg.dataset.pg;
+    if (v === 'first') RG_PAGE = 1;
+    else if (v === 'prev') RG_PAGE = Math.max(1, RG_PAGE - 1);
+    else if (v === 'next') RG_PAGE = RG_PAGE + 1;
+    else if (v === 'last') RG_PAGE = 999999;
+    else RG_PAGE = +v;
+    regRows();
+    return;
+  }
 });
 
 document.addEventListener('input', ev => {
@@ -484,17 +540,27 @@ document.addEventListener('input', ev => {
   if (ev.target.id === 'fq') { fq = ev.target.value; rows(); }
   if (ev.target.id === 'fm') pick();
   const f = ev.target.dataset.f;
-  if (f) { F[f] = ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value; regRows(); }
+  if (f) {
+    F[f] = ev.target.type === 'checkbox' ? ev.target.checked : ev.target.value;
+    RG_PAGE = 1;   // reset หน้า 1
+    regRows();
+  }
+  if (ev.target.id === 'rgSize') {
+    RG_SIZE = +ev.target.value || 50;
+    RG_PAGE = 1;
+    regRows();
+  }
 });
 
 document.addEventListener('change', async ev => {
   const t = ev.target;
   if (t.dataset.dy !== undefined) { DY = +t.value; DM = 0; draw(); return; }
-  if (!t.dataset.plan) return;
-  const k = t.dataset.plan, on = t.checked;
-  if (!await dlg('ยืนยันการแก้แผน PM', `${e(byK[k].n)}<br>${on ? 'เพิ่มเข้าแผน PM' : 'เอาออกจากแผน PM'}`)) { t.checked = !on; return; }
-  try { await gs('setPlan', k, on); await dlg('บันทึกแล้ว', 'อัปเดตแผน PM เรียบร้อย', { cancel: 0 }); await load(); draw(); }
-  catch (x) { await dlg('ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
+  if (t.dataset.plan) {
+    const k = t.dataset.plan, on = t.checked;
+    if (!await dlg('ยืนยันการแก้แผน PM', `${e(byK[k].n)}<br>${on ? 'เพิ่มเข้าแผน PM' : 'เอาออกจากแผน PM'}`)) { t.checked = !on; return; }
+    try { await gs('setPlan', k, on); await dlg('บันทึกแล้ว', 'อัปเดตแผน PM เรียบร้อย', { cancel: 0 }); await load(); draw(); }
+    catch (x) { await dlg('ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
+  }
 });
 
 function dash() {
@@ -599,16 +665,117 @@ function detail(m) {
   const base = (by[m.k] || []).length ? detail0(m) : `<div class="row"><button class="btn" data-back>‹ กลับ</button><button class="btn p" data-go="new" data-pre="${e(m.k)}">บันทึก PM ตัวนี้</button></div><h2 style="margin-top:0">${e(m.n)}</h2>${np(m)}<div class="card mute">ยังไม่มีประวัติ PM</div>`;
   return base + ph(m) + woList(m) + mt(m);
 }
+
+/* ====== ทะเบียนมอเตอร์ (มี sort + pagination) ====== */
 function reg() {
   const sel = (f, k, t) => `<select data-f="${f}"><option value="">${t}</option>${opt(k).map(x => `<option ${F[f] === x ? 'selected' : ''}>${e(x)}</option>`).join('')}</select>`;
-  return `<h2 style="margin-top:0">ทะเบียนมอเตอร์ <span class="mute" id="cnt"></span></h2><div class="row"><input data-f="q" placeholder="ค้นหา KKS ชื่อ S/N รุ่น" value="${e(F.q)}">${sel('v', 'ven', 'ทุกผู้ผลิต')}${sel('l', 'loc', 'ทุกตำแหน่ง')}${sel('i', 'ins', 'ทุก insulation')}<label class="ck"><input type="checkbox" data-f="pm" ${F.pm ? 'checked' : ''}>เฉพาะในแผน PM</label><label class="ck"><input type="checkbox" data-f="gap" ${F.gap ? 'checked' : ''}>ข้อมูลไม่ครบ</label></div><div class="card w"><table><thead><tr><th>KKS</th><th>ชื่อ</th><th>kW</th><th>V</th><th>A</th><th>rpm</th><th>ผู้ผลิต</th><th>ตำแหน่ง</th><th>ข้อมูล</th><th>แผน PM</th></tr></thead><tbody id="rt"></tbody></table></div>`;
+  const th = (k, l, cls='') => `<th class="sortable ${cls}" data-sort="${k}">${l}<span class="arr"></span></th>`;
+  return `<h2 style="margin-top:0">ทะเบียนมอเตอร์ <span class="mute" id="cnt"></span></h2>
+  <div class="row">
+    <input data-f="q" placeholder="ค้นหา KKS ชื่อ S/N รุ่น" value="${e(F.q)}">
+    ${sel('v', 'ven', 'ทุกผู้ผลิต')}
+    ${sel('l', 'loc', 'ทุกตำแหน่ง')}
+    ${sel('i', 'ins', 'ทุก insulation')}
+    <label class="ck"><input type="checkbox" data-f="pm" ${F.pm ? 'checked' : ''}>เฉพาะในแผน PM</label>
+    <label class="ck"><input type="checkbox" data-f="gap" ${F.gap ? 'checked' : ''}>ข้อมูลไม่ครบ</label>
+  </div>
+  <div class="card w">
+    <table>
+      <thead><tr>
+        ${th('k','KKS')}
+        ${th('n','ชื่อ')}
+        ${th('kw','kW','num')}
+        ${th('v','V','num')}
+        ${th('a','A','num')}
+        ${th('rpm','rpm','num')}
+        ${th('ven','ผู้ผลิต')}
+        ${th('loc','ตำแหน่ง')}
+        ${th('comp','ข้อมูล','num')}
+        ${th('pm','แผน PM')}
+      </tr></thead>
+      <tbody id="rt"></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="th-ctrl">
+      <div class="row">
+        <label>ต่อหน้า
+          <select id="rgSize">${[50,100,200].map(x => `<option value="${x}" ${RG_SIZE === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
+        </label>
+      </div>
+      <div class="th-pager" id="rgPager"></div>
+    </div>
+    <div class="th-info" id="rgInfo"></div>
+  </div>`;
 }
+
 function regRows() {
-  const t = $('#rt'); if (!t) return; const s = F.q.toLowerCase();
-  const L = ALL.filter(m => (!F.v || m.ven === F.v) && (!F.l || m.loc === F.l) && (!F.i || m.ins === F.i) && (!F.pm || m.pm === 'Y') && (!F.gap || comp(m) < 100) && (!s || [m.k, m.n, m.sn, m.mod].join(' ').toLowerCase().includes(s)));
-  $('#cnt').textContent = `(${L.length}/${ALL.length})`;
-  t.innerHTML = L.slice(0, 200).map(m => `<tr data-go="${e(m.k)}"><td>${e(m.k)}</td><td>${e(m.n)}</td><td>${f1(m.kw)}</td><td>${f1(m.v)}</td><td>${f1(m.a)}</td><td>${f1(m.rpm)}</td><td>${e(m.ven)}</td><td>${e(m.loc)}</td><td>${comp(m)}%</td><td>${m.pm === 'Y' ? 'ใช่' : '-'}</td></tr>`).join('') + (L.length > 200 ? '<tr><td colspan="10" class="mute">แสดง 200 รายการแรก ใช้ตัวกรองเพื่อจำกัดผล</td></tr>' : '');
+  const t = $('#rt'); if (!t) return;
+  const s = F.q.toLowerCase();
+  let L = ALL.filter(m => (!F.v || m.ven === F.v) && (!F.l || m.loc === F.l) && (!F.i || m.ins === F.i) && (!F.pm || m.pm === 'Y') && (!F.gap || comp(m) < 100) && (!s || [m.k, m.n, m.sn, m.mod].join(' ').toLowerCase().includes(s)));
+
+  /* ---- sort ---- */
+  if (RG_SORT.key && RG_SORT.dir) {
+    const key = RG_SORT.key, dir = RG_SORT.dir === 1 ? 1 : -1;
+    const cmp = (a, b) => {
+      let av, bv;
+      if (key === 'comp') { av = comp(a); bv = comp(b); }
+      else if (key === 'pm') { av = a.pm === 'Y' ? 1 : 0; bv = b.pm === 'Y' ? 1 : 0; }
+      else if (['kw','v','a','rpm'].includes(key)) { av = a[key] ?? -Infinity; bv = b[key] ?? -Infinity; }
+      else { av = String(a[key] ?? ''); bv = String(b[key] ?? ''); }
+      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
+      return String(av).localeCompare(String(bv), 'th') * dir;
+    };
+    L = [...L].sort(cmp);
+  }
+
+  const total = L.length;
+  const pages = Math.max(1, Math.ceil(total / RG_SIZE));
+  if (RG_PAGE > pages) RG_PAGE = pages;
+  if (RG_PAGE < 1) RG_PAGE = 1;
+  const start = (RG_PAGE - 1) * RG_SIZE;
+  const page = L.slice(start, start + RG_SIZE);
+
+  $('#cnt').textContent = `(${total}/${ALL.length})`;
+
+  t.innerHTML = page.map(m => `<tr data-go="${e(m.k)}">
+    <td>${e(m.k)}</td><td>${e(m.n)}</td>
+    <td>${f1(m.kw)}</td><td>${f1(m.v)}</td><td>${f1(m.a)}</td><td>${f1(m.rpm)}</td>
+    <td>${e(m.ven)}</td><td>${e(m.loc)}</td>
+    <td>${comp(m)}%</td><td>${m.pm === 'Y' ? 'ใช่' : '-'}</td>
+  </tr>`).join('') || `<tr><td colspan="10" class="mute">ไม่พบข้อมูล</td></tr>`;
+
+  /* ---- pager ---- */
+  const pager = $('#rgPager');
+  if (pager) {
+    const btn = (lbl, v, dis=false, on=false, nav=false) =>
+      `<button type="button" data-pg="${v}" ${dis ? 'disabled' : ''} class="${on ? 'on' : ''}${nav ? ' nav' : ''}">${lbl}</button>`;
+    let h = '';
+    h += btn('⏮', 'first', RG_PAGE === 1, false, true);
+    h += btn('‹', 'prev', RG_PAGE === 1, false, true);
+    /* เลขหน้า: แสดงรอบๆ หน้าปัจจุบัน */
+    const show = new Set([1, pages]);
+    for (let i = RG_PAGE - 2; i <= RG_PAGE + 2; i++) if (i >= 1 && i <= pages) show.add(i);
+    const arr = [...show].sort((a,b) => a - b);
+    let prev = 0;
+    arr.forEach(p => {
+      if (prev && p - prev > 1) h += `<button type="button" disabled class="nav">…</button>`;
+      h += btn(p, p, false, p === RG_PAGE);
+      prev = p;
+    });
+    h += btn('›', 'next', RG_PAGE === pages, false, true);
+    h += btn('⏭', 'last', RG_PAGE === pages, false, true);
+    pager.innerHTML = h;
+  }
+  const info = $('#rgInfo');
+  if (info) {
+    const from = total ? start + 1 : 0, to = Math.min(start + RG_SIZE, total);
+    info.textContent = total
+      ? `แสดง ${from}–${to} จากทั้งหมด ${total} รายการ · หน้า ${RG_PAGE}/${pages} · ${RG_SIZE} รายการ/หน้า`
+      : 'ไม่พบรายการที่ตรงกับตัวกรอง';
+  }
 }
+
 const TH = m => ({ vib:[m.vw ?? T.vib[0], m.va ?? T.vib[1]], bear:[m.bw ?? T.bear[0], m.ba ?? T.bear[1]], wind:[m.ww ?? T.wind[0], m.wa ?? T.wind[1]], ir:[m.iw ?? T.ir[0], m.ia ?? T.ir[1]], load:[m.lw ?? T.load[0], m.la ?? T.load[1]] });
 function dlg(t, h, o = {}) {
   return new Promise(ok => {
@@ -778,13 +945,11 @@ const WO_HEAD_DEFAULTS = {
   dept: 'กบรม1-ฟ.',
   sect: 'หบฟม1-ฟ.'
 };
-/* โลโก้ EGAT: ใช้ไฟล์ LogoEGAT-EN.png ใน repo เดียวกับ index.html (same-origin → PDF ทำงานได้) */
 const WO_LOGO_SRC = 'LogoEGAT-EN.png';
-const MAX_WO_PHOTOS = 6;  // 2 แถว × 3 รูป — จำกัดเพื่อให้ PDF 2 หน้าพอดี
+const MAX_WO_PHOTOS = 6;
 
 /* พจนานุกรมคำอธิบายตัวย่อในใบงาน (ใช้กับ tooltip) */
 const WO_TIPS = {
-  /* ทั่วไป */
   dept: 'แผนก/หน่วยงาน (Department) — แก้ไขได้',
   sect: 'ส่วนงาน (Section) — แก้ไขได้',
   jobNo: 'หมายเลขงาน (Job No.)',
@@ -792,7 +957,6 @@ const WO_TIPS = {
   idNo: 'หมายเลขอุปกรณ์/เอกสาร (ID No.)',
   from: 'วันที่เริ่มงาน',
   to: 'วันที่สิ้นสุดงาน',
-  /* Nameplate */
   'np.freq': 'ความถี่ของไฟฟ้า (Hz) เช่น 50 Hz',
   'np.pole': 'จำนวนขั้วแม่เหล็ก (Pole) ของมอเตอร์',
   'np.sf': 'Service Factor — ตัวคูณการใช้งานเกินพิกัด เช่น 1.15',
@@ -802,7 +966,6 @@ const WO_TIPS = {
   'np.inst': 'ลักษณะการติดตั้ง: Horizontal (นอน) / Vertical (ตั้ง)',
   'np.conn': 'การต่อขดลวด: Star (ดาว) / Delta (สามเหลี่ยม)',
   'np.rot': 'ทิศทางการหมุน: CW (ตามเข็ม) / CCW (ทวนเข็ม)',
-  /* Operation Test */
   'b.nl.date': 'วันที่ทดสอบ No-Load ก่อนซ่อม',
   'b.ol.date': 'วันที่ทดสอบ On-Load ก่อนซ่อม',
   'a.nl.date': 'วันที่ทดสอบ No-Load หลังซ่อม',
@@ -821,7 +984,6 @@ const WO_TIPS = {
   'da': 'ความสั่นสะเทือนแนวแกน (Axial) ด้าน DE (mm/s)',
   'tde': 'อุณหภูมิตลับลูกปืนด้าน DE (°C)',
   'tnde': 'อุณหภูมิตลับลูกปืนด้าน NDE (°C)',
-  /* Insulation Resistance */
   'irv': 'แรงดันทดสอบฉนวน (Vdc) เช่น 500V, 1000V',
   'irc.ug': 'ฉนวนเฟส U ต่อกราวด์ (ฝั่ง Cable) หน่วย MΩ',
   'irc.vg': 'ฉนวนเฟส V ต่อกราวด์ (ฝั่ง Cable) หน่วย MΩ',
@@ -839,14 +1001,12 @@ const WO_TIPS = {
   'irw.wu': 'ฉนวนระหว่างเฟส W-U (ฝั่ง Winding) หน่วย MΩ',
   'shv': 'แรงดันของ Space heater (V)',
   'shi': 'ฉนวนของ Space heater (MΩ)',
-  /* Winding R/L */
   'ruv': 'ความต้านทานขดลวดระหว่างเฟส U-V (Ω)',
   'rvw': 'ความต้านทานขดลวดระหว่างเฟส V-W (Ω)',
   'rwu': 'ความต้านทานขดลวดระหว่างเฟส W-U (Ω)',
   'luv': 'ความเหนี่ยวนำขดลวดระหว่างเฟส U-V (mH)',
   'lvw': 'ความเหนี่ยวนำขดลวดระหว่างเฟส V-W (mH)',
   'lwu': 'ความเหนี่ยวนำขดลวดระหว่างเฟส W-U (mH)',
-  /* Inspection */
   'i.0': 'ตัวเรือน/โครงมอเตอร์ (Frame)',
   'i.1': 'ฝาหน้า/ฝาหลัง (Front/Back End Bracket)',
   'i.2': 'ขาตั้ง/ขายึด (Feet / Leg)',
@@ -863,7 +1023,6 @@ const WO_TIPS = {
   'i.13': 'ฐานราก (Foundation)',
   'i.14': 'โรเตอร์ (Rotor)',
   'i.15': 'อื่นๆ (2)',
-  /* Replacement */
   'rp.rew': 'ระบุว่ามีการพันขดลวดใหม่หรือไม่ (Yes/No)',
   'rp.bn': 'รุ่น/เบอร์ตลับลูกปืนด้าน NDE',
   'rp.bd': 'รุ่น/เบอร์ตลับลูกปืนด้าน DE',
@@ -874,7 +1033,6 @@ const WO_TIPS = {
   'rp.shd': 'เส้นผ่านศูนย์กลางเพลาด้าน DE (mm)',
   'rp.hon': 'เส้นผ่านศูนย์กลางเบ้าตลับลูกปืนด้าน NDE (mm)',
   'rp.hod': 'เส้นผ่านศูนย์กลางเบ้าตลับลูกปืนด้าน DE (mm)',
-  /* อื่นๆ */
   parts: 'รายการอะไหล่ บรรทัดละ 1 รายการ: ชื่อ | จำนวน | Part No. | ราคา/หน่วย',
   dev: 'เครื่องมือวัดที่ใช้ เช่น Insulation Tester Fluke 1507 S/N ...',
   'rm.b': 'หมายเหตุ/อาการก่อนซ่อม',
@@ -886,13 +1044,12 @@ const WO_TIPS = {
   'sg.id': 'วันที่ตรวจสอบ',
   'sg.pd': 'วันที่อนุมัติ'
 };
-/* สร้าง tooltip: ลอง full key → ตัด prefix stage (b./a./nl./ol.) 1 ชั้น → ตัดอีกชั้น */
 function tip(k){
   if (!k) return '';
   let t = WO_TIPS[k];
   if (!t) {
     const p = String(k).split('.');
-    if (p.length >= 3) t = WO_TIPS[p.slice(1).join('.')];  // b.irc.ug -> irc.ug
+    if (p.length >= 3) t = WO_TIPS[p.slice(1).join('.')];
   }
   if (!t) {
     const p = String(k).split('.');
@@ -996,11 +1153,11 @@ function initPads() {
     c.onpointerup = end; c.onpointercancel = end;
   });
 }
+
 async function pdfOf(w) {
   if (!window.html2canvas || !window.jspdf) { await dlg('สร้าง PDF ไม่ได้', 'โหลดตัวสร้าง PDF ไม่สำเร็จ (ต้องมีอินเทอร์เน็ต) ลองรีเฟรชหน้า', { cancel: 0 }); return; }
   const keep = W; W = w; const html = woPrint(); W = keep;
 
-  /* host = container เปล่า (ไม่ใส่ class pv — เพราะ html มี .pv อยู่แล้ว) */
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000';
   host.innerHTML = html;
@@ -1008,7 +1165,6 @@ async function pdfOf(w) {
   host.querySelectorAll('.noprint').forEach(x => x.remove());
 
   try {
-    /* รอรูปทั้งหมดโหลด */
     await Promise.all([...host.querySelectorAll('img')].map(async i => {
       const id = i.dataset.photo;
       if (id) { PC[id] = PC[id] || gs('getPhoto', id); i.src = await PC[id]; }
@@ -1018,31 +1174,25 @@ async function pdfOf(w) {
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
     const pageW = 210, pageH = 297;
 
-    /* ดึง .pv ตัวเดียว แล้วเอา children ตรงๆ (Before + After = 2 ก้อน) */
     const pv = host.querySelector('.pv');
     if (!pv) { await dlg('สร้าง PDF ไม่ได้', 'ไม่พบเนื้อหาใบงาน', { cancel: 0 }); return; }
-    const blocks = [...pv.children];   // [div.pb(Before), div(After)] = 2 ก้อน
+    const blocks = [...pv.children];
 
     for (let pi = 0; pi < blocks.length; pi++) {
       const block = blocks[pi];
 
-      /* สร้าง wrap สำหรับ capture 1 หน้า (แยกจาก host เพื่อกัน CSS รบกวน) */
       const wrap = document.createElement('div');
       wrap.className = 'pv';
       wrap.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000;padding:14px';
       wrap.appendChild(block.cloneNode(true));
       document.body.appendChild(wrap);
 
-      /* ลบ pb (page-break-after) ที่จะทำให้ html2canvas แบ่งหน้า */
       wrap.querySelectorAll('.pb').forEach(el => el.classList.remove('pb'));
-
-      /* บังคับ style ใน wrap */
       wrap.querySelectorAll('th').forEach(th => { th.style.background = '#e3f5f4'; th.style.color = '#0f292e'; });
       wrap.querySelectorAll('td').forEach(td => { td.style.background = '#fff'; td.style.color = '#000'; });
       wrap.querySelectorAll('.pf').forEach(pf => { pf.style.display='grid'; pf.style.gridTemplateColumns='repeat(3,1fr)'; pf.style.gap='4px'; });
       wrap.querySelectorAll('.pf img').forEach(im => { im.style.width='100%'; im.style.aspectRatio='4/3'; im.style.objectFit='cover'; im.style.display='block'; im.style.border='1px solid #000'; });
 
-      /* รอ decode รูปใน wrap */
       await Promise.all([...wrap.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
 
       const canvas = await html2canvas(wrap, {
@@ -1056,7 +1206,6 @@ async function pdfOf(w) {
         }
       });
 
-      /* คำนวณ scale ให้พอดี 1 หน้า A4 */
       const wmm = pageW;
       const rawH = canvas.height * wmm / canvas.width;
       const scale = rawH > pageH ? pageH / rawH : 1;
@@ -1073,7 +1222,6 @@ async function pdfOf(w) {
   } catch (x) { await dlg('สร้าง PDF ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
   finally { host.remove(); }
 }
-
 ['input', 'change'].forEach(t => document.addEventListener(t, () => updWoBtns()));
 const wrec = () => ({ id: W.id, k: W.k, ty: W.ty, st: W.st, d: JSON.parse(JSON.stringify(W.d)) });
 async function woSave() {
@@ -1112,7 +1260,6 @@ function woPrint() {
   const rpT = T(tr([td('Rewinding: ' + rp('rew')), td('Bearing NDE: ' + rp('bn')), td('Bearing DE: ' + rp('bd')), td(`V-Seal: ${rp('vs')} · Oil seal: ${rp('os')} · Other: ${rp('ot')}`)]) + tr([td(`Shaft Ø NDE/DE: ${rp('shn')} / ${rp('shd')} mm`), td(`Housing Ø NDE/DE: ${rp('hon')} / ${rp('hod')} mm`), td(''), td('')]));
   const pts = T(tr([th('No'), th('รายการ'), th('จำนวน'), th('Part No.'), th('ราคา/หน่วย')]) + (d.parts || '').split('\n').filter(l => l.trim()).map((l, i) => tr([td(i + 1), ...l.split('|').map(c => td(e(c.trim())))])).join(''));
   const sg = T(tr([['t','Tested by'],['i','Inspected by'],['p','Approved by']].map(([k, l]) => td(`${sigImg(d['sg.' + k + '.img'])}${l}<br><b>${V('sg.' + k)}</b><br>Date ${fd(d['sg.' + k + 'd'])}`))));
-  /* จำกัดจำนวนรูป ≤ MAX_WO_PHOTOS */
   const n = Math.min(+d.pc || 0, MAX_WO_PHOTOS), pf = Array.from({ length: n }, (_, i) => i).filter(i => PH[w.k + '|wo:' + w.id + ':' + i]).map(i => `<figure><img data-photo="${e(PH[w.k + '|wo:' + w.id + ':' + i].id)}" style="width:100%" alt=""><figcaption>${e(d['cap.' + i] || '')}</figcaption></figure>`).join('');
   return `<div class="row noprint"><button class="btn" data-back>‹ กลับ</button><button class="btn p" id="doprint">พิมพ์</button><button class="btn" data-wd="${e(w.id)}">ดาวน์โหลด PDF</button></div>
   <div class="pv"><div class="pb">${hd(1)}<b>EQUIPMENT NAMEPLATE DESCRIPTION</b>${npT}<b>1. OPERATION TEST (BEFORE)</b>${op('b')}<b>2. ELECTRICAL MEASURING AND TEST</b><div class="g2">${ir('b')}${wr('b')}</div><b>3. INSPECTION</b>${insT}<b>Remarks:</b><p>${V('rm.b')}</p>${sg}<small>ISO FM01/E45S001</small></div>
@@ -1157,7 +1304,6 @@ document.addEventListener('change', async ev => {
 document.addEventListener('change', async ev => {
   const t = ev.target; if (!t.matches('[data-wph]')) return;
   const f = t.files[0]; if (!f) return;
-  /* กันเพิ่มรูปเกิน MAX_WO_PHOTOS */
   if ((+W.d.pc || 0) >= MAX_WO_PHOTOS) {
     await dlg('ใส่รูปครบแล้ว', `ใส่รูปได้สูงสุด ${MAX_WO_PHOTOS} รูปต่อใบงาน (เพื่อให้ PDF 2 หน้าพอดี)<br>ลบรูปเดิมก่อนถ้าจะเพิ่มใหม่`, { cancel: 0 });
     t.value = '';
