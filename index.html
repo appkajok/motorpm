@@ -173,6 +173,56 @@ a{color:var(--acc2)}
 .pv .pf img{background:#fff !important}
 .pv .wo-logo{width:100%;height:auto;display:block;margin:0 0 4px 0}
 
+/* ===== ปรับรูปประกอบใบงาน: 3 ภาพ/แถว ขนาดเท่ากันทุกรูป ===== */
+.pv .pf{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:4px;
+  margin-top:4px;
+}
+.pv .pf figure{
+  margin:0;
+  page-break-inside:avoid;
+  break-inside:avoid;
+  overflow:hidden;
+}
+.pv .pf img{
+  width:100%;
+  aspect-ratio:4/3;
+  height:auto;
+  object-fit:cover;
+  display:block;
+  border:1px solid #000;
+  background:#fff;
+}
+.pv .pf figcaption{
+  font-size:9px;
+  line-height:1.25;
+  text-align:center;
+  min-height:11px;
+  max-height:22px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+/* กันเนื้อหาเกินหน้า 2 */
+.pv > div{
+  page-break-inside:avoid;
+  break-inside:avoid;
+}
+.pv table{
+  page-break-inside:auto;
+  break-inside:auto;
+}
+.pv tr{
+  page-break-inside:avoid;
+  break-inside:avoid;
+}
+.pv b, .pv p, .pv small, .pv figure{
+  page-break-inside:avoid;
+  break-inside:avoid;
+}
+
 /* ปุ่มสลับธีม */
 #themeBtn{
   display:inline-flex;align-items:center;justify-content:center;
@@ -302,6 +352,7 @@ a{color:var(--acc2)}
 const API_KEY = 'pm_gas_url';
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxcHeDUxF9L2AARiO0q3ZOTUByGQRaGcxJXE51o4ENfG44LDDsAeDoW2c817i5Z6d0Y/exec';
 const getApi = () => DEFAULT_API_URL || localStorage.getItem(API_KEY) || '';
+const setApi = u => localStorage.setItem(API_KEY, u.trim());
 
 /* ===== ธีม Dark/Light ===== */
 (function initTheme(){
@@ -762,10 +813,10 @@ const WO_TIPS = {
   'iv': 'กระแสเฟส V (แอมป์)',
   'iw': 'กระแสเฟส W (แอมป์)',
   'nv': 'ความสั่นสะเทือนแนวตั้ง (Vertical) ที่ด้าน NDE (mm/s)',
-  'nh': 'ความสั่นสะเทือนแนวนอน (Horizontal) ที่ด้าน NDE (mm/s)',
+  'nh': 'อุณหภูมิเรือนตลับลูกปืน (Housing temp) ด้าน NDE (°C)',
   'na': 'ความสั่นสะเทือนแนวแกน (Axial) ด้าน NDE (mm/s)',
   'dv': 'ความสั่นสะเทือนแนวตั้ง (Vertical) ที่ด้าน DE (mm/s)',
-  'dh': 'ความสั่นสะเทือนแนวนอน (Horizontal) ที่ด้าน DE (mm/s)',
+  'dh': 'อุณหภูมิเรือนตลับลูกปืน (Housing temp) ด้าน DE (°C)',
   'da': 'ความสั่นสะเทือนแนวแกน (Axial) ด้าน DE (mm/s)',
   'tde': 'อุณหภูมิตลับลูกปืนด้าน DE (°C)',
   'tnde': 'อุณหภูมิตลับลูกปืนด้าน NDE (°C)',
@@ -806,7 +857,7 @@ const WO_TIPS = {
   'i.8': 'กล่องขั้วต่อ/ขั้วต่อ (Terminal / Terminal Box)',
   'i.9': 'การต่อขดลวด (Winding Connection)',
   'i.10': 'ฮีตเตอร์กันชื้น (Space Heater)',
-  'i.11': 'ข้อต่อ/คัปปลิง (Coupling)',
+  'i.11': 'ข้องต่อ/คัปปลิง (Coupling)',
   'i.12': 'แผ่นฐาน (Base Plate)',
   'i.13': 'ฐานราก (Foundation)',
   'i.14': 'โรเตอร์ (Rotor)',
@@ -942,6 +993,7 @@ async function pdfOf(w) {
   const keep = W; W = w; const html = woPrint(); W = keep;
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000';
+  host.className = 'pv';
   host.innerHTML = html; document.body.appendChild(host); host.querySelectorAll('.noprint').forEach(x => x.remove());
   try {
     await Promise.all([...host.querySelectorAll('img')].map(async i => {
@@ -949,17 +1001,49 @@ async function pdfOf(w) {
       if (id) { PC[id] = PC[id] || gs('getPhoto', id); i.src = await PC[id]; }
       await i.decode().catch(() => {});
     }));
-    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }); let first = 1;
-    for (const pg of host.querySelectorAll('.pv > div')) {
+    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+    let first = 1;
+    const pages = [...host.querySelectorAll('.pv > div')];
+    for (const pg of pages) {
       const c = await html2canvas(pg, {
         scale: 2, backgroundColor: '#fff', useCORS: true,
+        windowWidth: 794,
         onclone: (doc) => {
           doc.querySelectorAll('.pv th').forEach(th => { th.style.background = '#e3f5f4'; th.style.color = '#0f292e'; });
           doc.querySelectorAll('.pv td').forEach(td => { td.style.background = '#fff'; td.style.color = '#000'; });
+          /* บังคับ 3 ภาพ/แถว + ขนาดเท่ากันใน clone */
+          doc.querySelectorAll('.pv .pf').forEach(pf => {
+            pf.style.display = 'grid';
+            pf.style.gridTemplateColumns = 'repeat(3,1fr)';
+            pf.style.gap = '4px';
+          });
+          doc.querySelectorAll('.pv .pf img').forEach(im => {
+            im.style.width = '100%';
+            im.style.aspectRatio = '4/3';
+            im.style.objectFit = 'cover';
+            im.style.display = 'block';
+            im.style.border = '1px solid #000';
+          });
         }
       });
-      const h = c.height * 210 / c.width, img = c.toDataURL('image/jpeg', .92);
-      for (let y = 0; y < h - 1; y += 297) { if (!first) pdf.addPage(); first = 0; pdf.addImage(img, 'JPEG', 0, -y, 210, h); }
+      /* คำนวณความสูงจริงในหน่วย mm */
+      const wmm = 210;
+      const hmm = c.height * wmm / c.width;
+      const pageH = 297;
+      const img = c.toDataURL('image/jpeg', 0.92);
+      /* ถ้าเนื้อหาหน้าเดียวจบ → วางหน้าเดียว */
+      if (hmm <= pageH + 1) {
+        if (!first) pdf.addPage();
+        first = 0;
+        pdf.addImage(img, 'JPEG', 0, 0, wmm, Math.min(hmm, pageH));
+      } else {
+        /* ถ้ายาวเกิน → แบ่งเป็นหลายหน้า (fallback) */
+        for (let y = 0; y < hmm - 1; y += pageH) {
+          if (!first) pdf.addPage();
+          first = 0;
+          pdf.addImage(img, 'JPEG', 0, -y, wmm, hmm);
+        }
+      }
     }
     pdf.save(`InspectionSheet_${w.k}_${w.d.woNo || w.id}.pdf`.replace(/[^\w.\-]+/g, '_'));
   } catch (x) { await dlg('สร้าง PDF ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
@@ -1068,7 +1152,6 @@ const BI_TABS = [
 let BI_TAB = 'overview';
 const BI_PICK = new Set();
 let BI_METRIC = 'vib';
-let BI_INIT = false;
 let BI_CACHE = null;
 
 function biInvalidate(){ BI_CACHE = null; }
@@ -1302,8 +1385,7 @@ const BI_METRICS = [
 
 function biTabTrends(){
   const mets = BI_METRICS;
-  if (!BI_PICK.size && !BI_INIT) {
-    BI_INIT = true;
+  if (!BI_PICK.size) {
     const d = biData();
     d.topRisk.slice(0, 3).forEach(x => BI_PICK.add(x.m.k));
   }
