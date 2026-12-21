@@ -1001,10 +1001,9 @@ async function pdfOf(w) {
   if (!window.html2canvas || !window.jspdf) { await dlg('สร้าง PDF ไม่ได้', 'โหลดตัวสร้าง PDF ไม่สำเร็จ (ต้องมีอินเทอร์เน็ต) ลองรีเฟรชหน้า', { cancel: 0 }); return; }
   const keep = W; W = w; const html = woPrint(); W = keep;
 
-  /* host = preview container ชั่วคราว */
+  /* host = container เปล่า (ไม่ใส่ class pv — เพราะ html มี .pv อยู่แล้ว) */
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000';
-  host.className = 'pv';
   host.innerHTML = html;
   document.body.appendChild(host);
   host.querySelectorAll('.noprint').forEach(x => x.remove());
@@ -1020,42 +1019,29 @@ async function pdfOf(w) {
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
     const pageW = 210, pageH = 297;
 
-    /* ดึง .pv > div (Before + After = 2 ก้อน) */
-    const blocks = [...host.querySelectorAll('.pv > div')];
-    /* ถ้า blocks.length > 2 (มี pb ซ้อน) → group ตาม .pb */
-    let pages = blocks;
-    if (blocks.length > 2) {
-      pages = [];
-      let cur = null;
-      blocks.forEach(b => {
-        if (b.classList.contains('pb') || !cur) { cur = document.createElement('div'); pages.push(cur); }
-        cur.appendChild(b.cloneNode(true));
-      });
-    }
+    /* ดึง .pv ตัวเดียว แล้วเอา children ตรงๆ (Before + After = 2 ก้อน) */
+    const pv = host.querySelector('.pv');
+    if (!pv) { await dlg('สร้าง PDF ไม่ได้', 'ไม่พบเนื้อหาใบงาน', { cancel: 0 }); return; }
+    const blocks = [...pv.children];   // [div.pb(Before), div(After)] = 2 ก้อน
 
-    for (let pi = 0; pi < pages.length; pi++) {
-      const pg = pages[pi];
-      /* wrap = clone ของหน้า (ไม่มี pb page-break + ไม่มี pv ซ้อน) */
+    for (let pi = 0; pi < blocks.length; pi++) {
+      const block = blocks[pi];
+
+      /* สร้าง wrap สำหรับ capture 1 หน้า (แยกจาก host เพื่อกัน CSS รบกวน) */
       const wrap = document.createElement('div');
       wrap.className = 'pv';
       wrap.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000;padding:14px';
-      /* เพิ่มเนื้อหาจาก pg (copy children) */
-      if (pg.classList && pg.classList.contains('pv')) {
-        /* ถ้า pg เป็น .pv เต็มหน้า (กรณี blocks.length <= 2) */
-        [...pg.children].forEach(c => wrap.appendChild(c.cloneNode(true)));
-      } else {
-        /* pg เป็น wrapper ที่สร้างเอง */
-        [...pg.children].forEach(c => wrap.appendChild(c.cloneNode(true)));
-      }
+      wrap.appendChild(block.cloneNode(true));
       document.body.appendChild(wrap);
+
+      /* ลบ pb (page-break-after) ที่จะทำให้ html2canvas แบ่งหน้า */
+      wrap.querySelectorAll('.pb').forEach(el => el.classList.remove('pb'));
 
       /* บังคับ style ใน wrap */
       wrap.querySelectorAll('th').forEach(th => { th.style.background = '#e3f5f4'; th.style.color = '#0f292e'; });
       wrap.querySelectorAll('td').forEach(td => { td.style.background = '#fff'; td.style.color = '#000'; });
       wrap.querySelectorAll('.pf').forEach(pf => { pf.style.display='grid'; pf.style.gridTemplateColumns='repeat(3,1fr)'; pf.style.gap='4px'; });
       wrap.querySelectorAll('.pf img').forEach(im => { im.style.width='100%'; im.style.aspectRatio='4/3'; im.style.objectFit='cover'; im.style.display='block'; im.style.border='1px solid #000'; });
-      /* ลบ pb page-break-after ที่จะทำให้ html2canvas ตัด */
-      wrap.querySelectorAll('.pb').forEach(el => { el.classList.remove('pb'); });
 
       /* รอ decode รูปใน wrap */
       await Promise.all([...wrap.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
@@ -1063,10 +1049,11 @@ async function pdfOf(w) {
       const canvas = await html2canvas(wrap, {
         scale: 2, backgroundColor: '#fff', useCORS: true, windowWidth: 794,
         onclone: (doc) => {
-          /* ลบ pb ใน clone */
           doc.querySelectorAll('.pb').forEach(el => el.classList.remove('pb'));
           doc.querySelectorAll('th').forEach(th => { th.style.background = '#e3f5f4'; th.style.color = '#0f292e'; });
           doc.querySelectorAll('td').forEach(td => { td.style.background = '#fff'; td.style.color = '#000'; });
+          doc.querySelectorAll('.pf').forEach(pf => { pf.style.display='grid'; pf.style.gridTemplateColumns='repeat(3,1fr)'; pf.style.gap='4px'; });
+          doc.querySelectorAll('.pf img').forEach(im => { im.style.width='100%'; im.style.aspectRatio='4/3'; im.style.objectFit='cover'; im.style.display='block'; im.style.border='1px solid #000'; });
         }
       });
 
@@ -1082,6 +1069,11 @@ async function pdfOf(w) {
 
       wrap.remove();
     }
+
+    pdf.save(`InspectionSheet_${w.k}_${w.d.woNo || w.id}.pdf`.replace(/[^\w.\-]+/g, '_'));
+  } catch (x) { await dlg('สร้าง PDF ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
+  finally { host.remove(); }
+}
 
     pdf.save(`InspectionSheet_${w.k}_${w.d.woNo || w.id}.pdf`.replace(/[^\w.\-]+/g, '_'));
   } catch (x) { await dlg('สร้าง PDF ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
