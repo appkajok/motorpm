@@ -780,6 +780,7 @@ const WO_HEAD_DEFAULTS = {
 };
 /* โลโก้ EGAT: ใช้ไฟล์ LogoEGAT-EN.png ใน repo เดียวกับ index.html (same-origin → PDF ทำงานได้) */
 const WO_LOGO_SRC = 'LogoEGAT-EN.png';
+const MAX_WO_PHOTOS = 6;  // 2 แถว × 3 รูป — จำกัดเพื่อให้ PDF 2 หน้าพอดี
 
 /* พจนานุกรมคำอธิบายตัวย่อในใบงาน (ใช้กับ tooltip) */
 const WO_TIPS = {
@@ -929,12 +930,19 @@ function woList(m) {
 }
 function photoCard() {
   const n = +W.d.pc || 0, it = [], z = 'width:100%;height:110px;object-fit:cover;border-radius:8px;cursor:zoom-in;background:var(--line)';
+  const full = n >= MAX_WO_PHOTOS;
   for (let i = 0; i < n; i++) {
     const pd = (W.pend || []).find(p => p.n === i), sv = PH[W.k + '|wo:' + W.id + ':' + i], cap = e(W.d['cap.' + i] || '');
     if (pd) it.push(`<div><img data-photo="pending" src="${pd.data}" alt="รูปใหม่" style="${z}"><span class="mute">${cap} (ยังไม่บันทึก)</span><br><button class="btn" type="button" data-wpx="${i}">ลบรูปนี้</button></div>`);
     else if (sv) it.push(`<div><img data-photo="${e(sv.id)}" alt="รูป ${i + 1}" style="${z}"><span class="mute">${cap}</span></div>`);
   }
-  return `<div class="card"><h3>รูปประกอบ (กดรูปเพื่อขยาย)</h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${it.join('') || '<span class="mute">ยังไม่มีรูป</span>'}</div><label class="btn" style="display:inline-block;margin-top:8px">เพิ่มรูป (ถ่ายหรือเลือกจากคลังภาพ)<input type="file" accept="image/*" hidden data-wph></label><p class="mute" style="margin:6px 0 0">รูปจะถูกอัปโหลดตอนกด "บันทึกใบงาน"</p></div>`;
+  return `<div class="card"><h3>รูปประกอบ (กดรูปเพื่อขยาย) — ${n}/${MAX_WO_PHOTOS} รูป</h3>
+  <div class="g" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">${it.join('') || '<span class="mute">ยังไม่มีรูป</span>'}</div>
+  ${full
+    ? `<div class="msg" style="margin:8px 0 0;border-left-color:var(--warn)">⚠️ ใส่รูปครบ ${MAX_WO_PHOTOS} รูปแล้ว (สูงสุด ${MAX_WO_PHOTOS} รูป เพื่อให้ PDF 2 หน้าพอดี) — ลบรูปเดิมก่อนถ้าจะเพิ่มใหม่</div>`
+    : `<label class="btn" style="display:inline-block;margin-top:8px">เพิ่มรูป (ถ่ายหรือเลือกจากคลังภาพ)<input type="file" accept="image/*" hidden data-wph></label>`
+  }
+  <p class="mute" style="margin:6px 0 0">${full ? 'ลบรูปเพื่อเพิ่มใหม่ได้ — รูปจะถูกอัปโหลดตอนกด "บันทึกใบงาน"' : 'รูปจะถูกอัปโหลดตอนกด "บันทึกใบงาน"'}</p></div>`;
 }
 function woForm() {
   const m = byK[W.k] || {};
@@ -988,63 +996,93 @@ function initPads() {
     c.onpointerup = end; c.onpointercancel = end;
   });
 }
+
 async function pdfOf(w) {
   if (!window.html2canvas || !window.jspdf) { await dlg('สร้าง PDF ไม่ได้', 'โหลดตัวสร้าง PDF ไม่สำเร็จ (ต้องมีอินเทอร์เน็ต) ลองรีเฟรชหน้า', { cancel: 0 }); return; }
   const keep = W; W = w; const html = woPrint(); W = keep;
+
+  /* host = preview container ชั่วคราว */
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000';
   host.className = 'pv';
-  host.innerHTML = html; document.body.appendChild(host); host.querySelectorAll('.noprint').forEach(x => x.remove());
+  host.innerHTML = html;
+  document.body.appendChild(host);
+  host.querySelectorAll('.noprint').forEach(x => x.remove());
+
   try {
+    /* รอรูปทั้งหมดโหลด */
     await Promise.all([...host.querySelectorAll('img')].map(async i => {
       const id = i.dataset.photo;
       if (id) { PC[id] = PC[id] || gs('getPhoto', id); i.src = await PC[id]; }
       await i.decode().catch(() => {});
     }));
+
     const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' });
-    let first = 1;
-    const pages = [...host.querySelectorAll('.pv > div')];
-    for (const pg of pages) {
-      const c = await html2canvas(pg, {
-        scale: 2, backgroundColor: '#fff', useCORS: true,
-        windowWidth: 794,
+    const pageW = 210, pageH = 297;
+
+    /* ดึง .pv > div (Before + After = 2 ก้อน) */
+    const blocks = [...host.querySelectorAll('.pv > div')];
+    /* ถ้า blocks.length > 2 (มี pb ซ้อน) → group ตาม .pb */
+    let pages = blocks;
+    if (blocks.length > 2) {
+      pages = [];
+      let cur = null;
+      blocks.forEach(b => {
+        if (b.classList.contains('pb') || !cur) { cur = document.createElement('div'); pages.push(cur); }
+        cur.appendChild(b.cloneNode(true));
+      });
+    }
+
+    for (let pi = 0; pi < pages.length; pi++) {
+      const pg = pages[pi];
+      /* wrap = clone ของหน้า (ไม่มี pb page-break + ไม่มี pv ซ้อน) */
+      const wrap = document.createElement('div');
+      wrap.className = 'pv';
+      wrap.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000;padding:14px';
+      /* เพิ่มเนื้อหาจาก pg (copy children) */
+      if (pg.classList && pg.classList.contains('pv')) {
+        /* ถ้า pg เป็น .pv เต็มหน้า (กรณี blocks.length <= 2) */
+        [...pg.children].forEach(c => wrap.appendChild(c.cloneNode(true)));
+      } else {
+        /* pg เป็น wrapper ที่สร้างเอง */
+        [...pg.children].forEach(c => wrap.appendChild(c.cloneNode(true)));
+      }
+      document.body.appendChild(wrap);
+
+      /* บังคับ style ใน wrap */
+      wrap.querySelectorAll('th').forEach(th => { th.style.background = '#e3f5f4'; th.style.color = '#0f292e'; });
+      wrap.querySelectorAll('td').forEach(td => { td.style.background = '#fff'; td.style.color = '#000'; });
+      wrap.querySelectorAll('.pf').forEach(pf => { pf.style.display='grid'; pf.style.gridTemplateColumns='repeat(3,1fr)'; pf.style.gap='4px'; });
+      wrap.querySelectorAll('.pf img').forEach(im => { im.style.width='100%'; im.style.aspectRatio='4/3'; im.style.objectFit='cover'; im.style.display='block'; im.style.border='1px solid #000'; });
+      /* ลบ pb page-break-after ที่จะทำให้ html2canvas ตัด */
+      wrap.querySelectorAll('.pb').forEach(el => { el.classList.remove('pb'); });
+
+      /* รอ decode รูปใน wrap */
+      await Promise.all([...wrap.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+
+      const canvas = await html2canvas(wrap, {
+        scale: 2, backgroundColor: '#fff', useCORS: true, windowWidth: 794,
         onclone: (doc) => {
-          doc.querySelectorAll('.pv th').forEach(th => { th.style.background = '#e3f5f4'; th.style.color = '#0f292e'; });
-          doc.querySelectorAll('.pv td').forEach(td => { td.style.background = '#fff'; td.style.color = '#000'; });
-          /* บังคับ 3 ภาพ/แถว + ขนาดเท่ากันใน clone */
-          doc.querySelectorAll('.pv .pf').forEach(pf => {
-            pf.style.display = 'grid';
-            pf.style.gridTemplateColumns = 'repeat(3,1fr)';
-            pf.style.gap = '4px';
-          });
-          doc.querySelectorAll('.pv .pf img').forEach(im => {
-            im.style.width = '100%';
-            im.style.aspectRatio = '4/3';
-            im.style.objectFit = 'cover';
-            im.style.display = 'block';
-            im.style.border = '1px solid #000';
-          });
+          /* ลบ pb ใน clone */
+          doc.querySelectorAll('.pb').forEach(el => el.classList.remove('pb'));
+          doc.querySelectorAll('th').forEach(th => { th.style.background = '#e3f5f4'; th.style.color = '#0f292e'; });
+          doc.querySelectorAll('td').forEach(td => { td.style.background = '#fff'; td.style.color = '#000'; });
         }
       });
-      /* คำนวณความสูงจริงในหน่วย mm */
-      const wmm = 210;
-      const hmm = c.height * wmm / c.width;
-      const pageH = 297;
-      const img = c.toDataURL('image/jpeg', 0.92);
-      /* ถ้าเนื้อหาหน้าเดียวจบ → วางหน้าเดียว */
-      if (hmm <= pageH + 1) {
-        if (!first) pdf.addPage();
-        first = 0;
-        pdf.addImage(img, 'JPEG', 0, 0, wmm, Math.min(hmm, pageH));
-      } else {
-        /* ถ้ายาวเกิน → แบ่งเป็นหลายหน้า (fallback) */
-        for (let y = 0; y < hmm - 1; y += pageH) {
-          if (!first) pdf.addPage();
-          first = 0;
-          pdf.addImage(img, 'JPEG', 0, -y, wmm, hmm);
-        }
-      }
+
+      /* คำนวณ scale ให้พอดี 1 หน้า A4 */
+      const wmm = pageW;
+      const rawH = canvas.height * wmm / canvas.width;
+      const scale = rawH > pageH ? pageH / rawH : 1;
+      const drawW = wmm * scale;
+      const drawH = rawH * scale;
+
+      if (pi > 0) pdf.addPage();
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, drawW, drawH);
+
+      wrap.remove();
     }
+
     pdf.save(`InspectionSheet_${w.k}_${w.d.woNo || w.id}.pdf`.replace(/[^\w.\-]+/g, '_'));
   } catch (x) { await dlg('สร้าง PDF ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
   finally { host.remove(); }
@@ -1087,7 +1125,8 @@ function woPrint() {
   const rpT = T(tr([td('Rewinding: ' + rp('rew')), td('Bearing NDE: ' + rp('bn')), td('Bearing DE: ' + rp('bd')), td(`V-Seal: ${rp('vs')} · Oil seal: ${rp('os')} · Other: ${rp('ot')}`)]) + tr([td(`Shaft Ø NDE/DE: ${rp('shn')} / ${rp('shd')} mm`), td(`Housing Ø NDE/DE: ${rp('hon')} / ${rp('hod')} mm`), td(''), td('')]));
   const pts = T(tr([th('No'), th('รายการ'), th('จำนวน'), th('Part No.'), th('ราคา/หน่วย')]) + (d.parts || '').split('\n').filter(l => l.trim()).map((l, i) => tr([td(i + 1), ...l.split('|').map(c => td(e(c.trim())))])).join(''));
   const sg = T(tr([['t','Tested by'],['i','Inspected by'],['p','Approved by']].map(([k, l]) => td(`${sigImg(d['sg.' + k + '.img'])}${l}<br><b>${V('sg.' + k)}</b><br>Date ${fd(d['sg.' + k + 'd'])}`))));
-  const n = +d.pc || 0, pf = Array.from({ length: n }, (_, i) => i).filter(i => PH[w.k + '|wo:' + w.id + ':' + i]).map(i => `<figure><img data-photo="${e(PH[w.k + '|wo:' + w.id + ':' + i].id)}" style="width:100%" alt=""><figcaption>${e(d['cap.' + i] || '')}</figcaption></figure>`).join('');
+  /* จำกัดจำนวนรูป ≤ MAX_WO_PHOTOS */
+  const n = Math.min(+d.pc || 0, MAX_WO_PHOTOS), pf = Array.from({ length: n }, (_, i) => i).filter(i => PH[w.k + '|wo:' + w.id + ':' + i]).map(i => `<figure><img data-photo="${e(PH[w.k + '|wo:' + w.id + ':' + i].id)}" style="width:100%" alt=""><figcaption>${e(d['cap.' + i] || '')}</figcaption></figure>`).join('');
   return `<div class="row noprint"><button class="btn" data-back>‹ กลับ</button><button class="btn p" id="doprint">พิมพ์</button><button class="btn" data-wd="${e(w.id)}">ดาวน์โหลด PDF</button></div>
   <div class="pv"><div class="pb">${hd(1)}<b>EQUIPMENT NAMEPLATE DESCRIPTION</b>${npT}<b>1. OPERATION TEST (BEFORE)</b>${op('b')}<b>2. ELECTRICAL MEASURING AND TEST</b><div class="g2">${ir('b')}${wr('b')}</div><b>3. INSPECTION</b>${insT}<b>Remarks:</b><p>${V('rm.b')}</p>${sg}<small>ISO FM01/E45S001</small></div>
   <div>${hd(2)}<b>4. ELECTRICAL MEASURING AND TEST (AFTER)</b><div class="g2">${ir('a')}${wr('a')}</div><b>5. OPERATION TEST (AFTER)</b>${op('a')}<b>Measuring device:</b><p>${V('dev')}</p><b>Replacement and Repair Relevant Data</b>${rpT}<b>SPARE PART</b>${pts}<b>Remarks / Comment:</b><p>${V('rm.a')}</p><div class="pf">${pf}</div>${sg}<small>ISO FM01/E45S001</small></div></div>`;
@@ -1131,6 +1170,12 @@ document.addEventListener('change', async ev => {
 document.addEventListener('change', async ev => {
   const t = ev.target; if (!t.matches('[data-wph]')) return;
   const f = t.files[0]; if (!f) return;
+  /* กันเพิ่มรูปเกิน MAX_WO_PHOTOS */
+  if ((+W.d.pc || 0) >= MAX_WO_PHOTOS) {
+    await dlg('ใส่รูปครบแล้ว', `ใส่รูปได้สูงสุด ${MAX_WO_PHOTOS} รูปต่อใบงาน (เพื่อให้ PDF 2 หน้าพอดี)<br>ลบรูปเดิมก่อนถ้าจะเพิ่มใหม่`, { cancel: 0 });
+    t.value = '';
+    return;
+  }
   let data; try { data = await shrink(f); } catch (x) { await dlg('อ่านรูปไม่ได้', 'ลองใหม่อีกครั้ง', { cancel: 0 }); return; }
   const cap = await dlg('คำอธิบายรูป', `<img src="${data}" style="width:100%;border-radius:8px"><label>คำอธิบาย<input id="cp"></label>`, { get: d => d.querySelector('#cp').value.trim() });
   t.value = ''; if (cap === false) return;
