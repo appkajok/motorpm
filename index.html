@@ -302,7 +302,6 @@ a{color:var(--acc2)}
 const API_KEY = 'pm_gas_url';
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxcHeDUxF9L2AARiO0q3ZOTUByGQRaGcxJXE51o4ENfG44LDDsAeDoW2c817i5Z6d0Y/exec';
 const getApi = () => DEFAULT_API_URL || localStorage.getItem(API_KEY) || '';
-const setApi = u => localStorage.setItem(API_KEY, u.trim());
 
 /* ===== ธีม Dark/Light ===== */
 (function initTheme(){
@@ -416,11 +415,6 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape') document.q
 document.addEventListener('click', async ev => {
   const zi = ev.target.closest('img[data-photo]');
   if (zi && zi.src.startsWith('data:')) { zoom(zi.src, zi.alt); return; }
-  if (ev.target.closest('#saveApi')) {
-    const u = $('#apiUrl').value.trim();
-    if (!u) return dlg('ข้อมูลไม่ครบ', 'กรุณาวาง URL ของ Web App', { cancel: 0 });
-    setApi(u); err = ''; R = 'bi'; await init(); draw(); return;
-  }
   const dm = ev.target.closest('[data-dm]'); if (dm) { DM = DM === +dm.dataset.dm ? 0 : +dm.dataset.dm; draw(); }
   const pr = ev.target.closest('[data-pre]'); if (pr) window._pre = pr.dataset.pre;
   const ee = ev.target.closest('[data-e]'); if (ee) E = ee.dataset.e;
@@ -768,10 +762,10 @@ const WO_TIPS = {
   'iv': 'กระแสเฟส V (แอมป์)',
   'iw': 'กระแสเฟส W (แอมป์)',
   'nv': 'ความสั่นสะเทือนแนวตั้ง (Vertical) ที่ด้าน NDE (mm/s)',
-  'nh': 'อุณหภูมิเรือนตลับลูกปืน (Housing temp) ด้าน NDE (°C)',
+  'nh': 'ความสั่นสะเทือนแนวนอน (Horizontal) ที่ด้าน NDE (mm/s)',
   'na': 'ความสั่นสะเทือนแนวแกน (Axial) ด้าน NDE (mm/s)',
   'dv': 'ความสั่นสะเทือนแนวตั้ง (Vertical) ที่ด้าน DE (mm/s)',
-  'dh': 'อุณหภูมิเรือนตลับลูกปืน (Housing temp) ด้าน DE (°C)',
+  'dh': 'ความสั่นสะเทือนแนวนอน (Horizontal) ที่ด้าน DE (mm/s)',
   'da': 'ความสั่นสะเทือนแนวแกน (Axial) ด้าน DE (mm/s)',
   'tde': 'อุณหภูมิตลับลูกปืนด้าน DE (°C)',
   'tnde': 'อุณหภูมิตลับลูกปืนด้าน NDE (°C)',
@@ -812,7 +806,7 @@ const WO_TIPS = {
   'i.8': 'กล่องขั้วต่อ/ขั้วต่อ (Terminal / Terminal Box)',
   'i.9': 'การต่อขดลวด (Winding Connection)',
   'i.10': 'ฮีตเตอร์กันชื้น (Space Heater)',
-  'i.11': 'ข้องต่อ/คัปปลิง (Coupling)',
+  'i.11': 'ข้อต่อ/คัปปลิง (Coupling)',
   'i.12': 'แผ่นฐาน (Base Plate)',
   'i.13': 'ฐานราก (Foundation)',
   'i.14': 'โรเตอร์ (Rotor)',
@@ -948,7 +942,6 @@ async function pdfOf(w) {
   const keep = W; W = w; const html = woPrint(); W = keep;
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000';
-  host.className = 'pv';
   host.innerHTML = html; document.body.appendChild(host); host.querySelectorAll('.noprint').forEach(x => x.remove());
   try {
     await Promise.all([...host.querySelectorAll('img')].map(async i => {
@@ -1015,11 +1008,6 @@ function woPrint() {
   <div class="pv"><div class="pb">${hd(1)}<b>EQUIPMENT NAMEPLATE DESCRIPTION</b>${npT}<b>1. OPERATION TEST (BEFORE)</b>${op('b')}<b>2. ELECTRICAL MEASURING AND TEST</b><div class="g2">${ir('b')}${wr('b')}</div><b>3. INSPECTION</b>${insT}<b>Remarks:</b><p>${V('rm.b')}</p>${sg}<small>ISO FM01/E45S001</small></div>
   <div>${hd(2)}<b>4. ELECTRICAL MEASURING AND TEST (AFTER)</b><div class="g2">${ir('a')}${wr('a')}</div><b>5. OPERATION TEST (AFTER)</b>${op('a')}<b>Measuring device:</b><p>${V('dev')}</p><b>Replacement and Repair Relevant Data</b>${rpT}<b>SPARE PART</b>${pts}<b>Remarks / Comment:</b><p>${V('rm.a')}</p><div class="pf">${pf}</div>${sg}<small>ISO FM01/E45S001</small></div></div>`;
 }
-function dirtyNote(w) {
-  const o = WOS.find(x => x.id === w.id);
-  const dirty = !o || JSON.stringify(o.d) !== JSON.stringify(w.d) || o.ty !== w.ty || o.st !== w.st;
-  return dirty ? '<div class="msg noprint">ข้อมูลในหน้านี้ยังไม่ได้บันทึกลง Google Sheet (พิมพ์ได้ แต่ถ้าปิดหน้านี้ข้อมูลที่แก้จะหาย) กลับไปกด "บันทึกใบงาน" ก่อน</div>' : '';
-}
 document.addEventListener('click', async ev => {
   if (ev.target.closest('[data-logout]')) {
     if (await dlg('ออกจากระบบ', 'ต้องการออกจากระบบหรือไม่ (ข้อมูลที่ค้างส่งในเครื่องจะยังอยู่ และส่งต่อได้หลังเข้าสู่ระบบใหม่)')) { localStorage.removeItem('pm_token'); location.reload(); }
@@ -1080,6 +1068,7 @@ const BI_TABS = [
 let BI_TAB = 'overview';
 const BI_PICK = new Set();
 let BI_METRIC = 'vib';
+let BI_INIT = false;
 let BI_CACHE = null;
 
 function biInvalidate(){ BI_CACHE = null; }
@@ -1313,7 +1302,8 @@ const BI_METRICS = [
 
 function biTabTrends(){
   const mets = BI_METRICS;
-  if (!BI_PICK.size) {
+  if (!BI_PICK.size && !BI_INIT) {
+    BI_INIT = true;
     const d = biData();
     d.topRisk.slice(0, 3).forEach(x => BI_PICK.add(x.m.k));
   }
