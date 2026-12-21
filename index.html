@@ -996,7 +996,6 @@ function initPads() {
     c.onpointerup = end; c.onpointercancel = end;
   });
 }
-
 async function pdfOf(w) {
   if (!window.html2canvas || !window.jspdf) { await dlg('สร้าง PDF ไม่ได้', 'โหลดตัวสร้าง PDF ไม่สำเร็จ (ต้องมีอินเทอร์เน็ต) ลองรีเฟรชหน้า', { cancel: 0 }); return; }
   const keep = W; W = w; const html = woPrint(); W = keep;
@@ -1075,10 +1074,6 @@ async function pdfOf(w) {
   finally { host.remove(); }
 }
 
-    pdf.save(`InspectionSheet_${w.k}_${w.d.woNo || w.id}.pdf`.replace(/[^\w.\-]+/g, '_'));
-  } catch (x) { await dlg('สร้าง PDF ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
-  finally { host.remove(); }
-}
 ['input', 'change'].forEach(t => document.addEventListener(t, () => updWoBtns()));
 const wrec = () => ({ id: W.id, k: W.k, ty: W.ty, st: W.st, d: JSON.parse(JSON.stringify(W.d)) });
 async function woSave() {
