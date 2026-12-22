@@ -389,15 +389,17 @@ th.sortable:not(.asc):not(.desc) .arr::after{content:''}
   text-align: center;
 }
 .vib-guide img{
-  max-width: 100%;
-  max-height: 320px;
+  max-width: 520px;      
+  max-height: 220px;    
   height: auto;
+  width: auto;
+  display: block;
+  margin: 0 auto;        
   border-radius: 10px;
   border: 1px solid var(--line);
   background: #fff;
   cursor: zoom-in;
   box-shadow: var(--shadow);
-  transition: transform .14s ease;
 }
 .vib-guide img:hover{ transform: scale(1.01); }
 @media(max-width:640px){
@@ -723,7 +725,7 @@ const fld = ([t, ls, k]) => {
            onclick="window.open('${VIB_GUIDE}','_blank')"
            title="กดเพื่อเปิดรูปเต็ม">
       <div class="mute" style="margin-top:6px;font-size:12.5px">
-        📐 <b>จุดวัด:</b> DE V · DE H · DE A · NDE V · NDE H · NDE A 
+         <b>จุดวัด:</b> DE V · DE H · DE A · NDE V · NDE H · NDE A 
       </div>
     </div>` : ''}
     <div class="g">${ls.map((l, i) => `<label>${l}<input type="number" step="any" inputmode="decimal" id="f-${k}-${i}"></label>`).join('')}</div>
