@@ -348,6 +348,16 @@ th.sortable:not(.asc):not(.desc) .arr::after{content:''}
 .mf-add>*{flex:1;min-width:160px}
 .mf-add .btn{flex:0 0 auto;min-width:auto}
 
+/* ===== Viewer mode banner ===== */
+.view-banner{
+  padding:10px 14px;border-radius:var(--radius-sm);
+  border-left:4px solid var(--acc2);
+  background:color-mix(in srgb,var(--acc2) 10%,var(--card));
+  margin-bottom:12px;font-size:13.5px;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.view-banner b{color:var(--acc2)}
+
 @media print{
   @page{size:A4;margin:9mm}
   nav,#qb,.noprint,.ov{display:none!important}
@@ -412,23 +422,45 @@ const setApi = u => localStorage.setItem(API_KEY, u.trim());
   paint();
 })();
 
+/* ===== Viewer role ===== */
+const IS_VIEW = () => (localStorage.getItem('pm_role') || 'edit') === 'view';
+
 let loginP = null;
 function doLogin(msg) {
   if (loginP) return loginP;
   loginP = (async () => {
     for (;;) {
-      const v = await dlg('เข้าสู่ระบบ PM Motor 1E', `${msg ? `<div class="msg">${e(msg)}</div>` : ''}<label>แผนก (เช่น 2E0)<input id="ld" autocapitalize="characters" autocomplete="off" value="${e(localStorage.getItem('pm_dept') || '')}"></label><label>รหัสผ่าน<input id="lc" type="password" inputmode="numeric" autocomplete="off"></label><label>ชื่อ–นามสกุล (ใช้บันทึกว่าใครแก้ไขข้อมูล)<input id="ln" value="${e(localStorage.getItem('pm_user') || '')}"></label>`, { ok: 'เข้าสู่ระบบ', cancel: 0, get: d => ({ d: d.querySelector('#ld').value.trim(), c: d.querySelector('#lc').value.trim(), n: d.querySelector('#ln').value.trim() }) });
+      const v = await dlg('เข้าสู่ระบบ PM Motor 1E',
+        `${msg ? `<div class="msg">${e(msg)}</div>` : ''}
+         <div class="msg" style="margin-bottom:8px;border-left-color:var(--acc2)">
+           👁 <b>ผู้ชม (ดูอย่างเดียว):</b> แผนก <code>VIEW</code> · รหัส <code>1234</code> · ชื่ออะไรก็ได้ (≥2 ตัวอักษร)
+         </div>
+         <label>แผนก (เช่น 2E0)<input id="ld" autocapitalize="characters" autocomplete="off" value="${e(localStorage.getItem('pm_dept') || '')}"></label>
+         <label>รหัสผ่าน<input id="lc" type="password" inputmode="numeric" autocomplete="off"></label>
+         <label>ชื่อ–นามสกุล (ใช้บันทึกว่าใครแก้ไขข้อมูล)<input id="ln" value="${e(localStorage.getItem('pm_user') || '')}"></label>`,
+        { ok: 'เข้าสู่ระบบ', cancel: 0, get: d => ({ d: d.querySelector('#ld').value.trim(), c: d.querySelector('#lc').value.trim(), n: d.querySelector('#ln').value.trim() }) });
       if (!v.d || !v.c || v.n.length < 2) { msg = 'กรอกแผนก รหัสผ่าน และชื่อให้ครบ'; continue; }
       try {
         const r = await api('login', [v.d, v.c, v.n]);
-        localStorage.setItem('pm_token', r.token); localStorage.setItem('pm_user', r.name); localStorage.setItem('pm_dept', r.dept);
+        localStorage.setItem('pm_token', r.token);
+        localStorage.setItem('pm_user', r.name);
+        localStorage.setItem('pm_dept', r.dept);
+        localStorage.setItem('pm_role', r.role || 'edit');
         setNavUser(); return;
       } catch (x) { msg = x.message || String(x); }
     }
   })().finally(() => { loginP = null; });
   return loginP;
 }
-function setNavUser() { const a = $('#navUser'); if (a) a.textContent = localStorage.getItem('pm_token') ? `👤 ${localStorage.getItem('pm_user')} (${localStorage.getItem('pm_dept')}) · ออก` : ''; }
+function setNavUser() {
+  const a = $('#navUser'); if (!a) return;
+  if (!localStorage.getItem('pm_token')) { a.textContent = ''; return; }
+  const role = localStorage.getItem('pm_role') || 'edit';
+  const u = localStorage.getItem('pm_user') || '';
+  const d = localStorage.getItem('pm_dept') || '';
+  const icon = role === 'view' ? '👁 ผู้ชม · ' : '👤 ';
+  a.textContent = `${icon}${u} (${d}) · ออก`;
+}
 async function api(action, args = []) {
   const url = getApi();
   if (!url) throw new Error('ยังไม่ได้ตั้งค่า URL ของ Google Apps Script Web App');
@@ -488,10 +520,47 @@ function draw() {
   if (!getApi()) { app.innerHTML = h + '<div class="msg">ไม่พบลิงก์ API ในไฟล์ index.html</div>'; return; }
   if (!loaded && !err) { app.innerHTML = h + '<p class="mute">กำลังโหลดข้อมูล…</p>'; return; }
   if (!ALL.length) { app.innerHTML = h + '<div class="card">ยังไม่มีข้อมูลมอเตอร์ในระบบ</div>'; return; }
-  app.innerHTML = h + (r === 'bi' ? bi() : r === 'wo' ? woForm() : r === 'pr' ? woPrint() : r === 'edit' ? edit(byK[E]) : byK[r] ? detail(byK[r]) : r === 'list' ? list() : r === 'reg' ? reg() : r === 'new' ? form() : dash());
+  /* viewer mode banner */
+  const viewBanner = IS_VIEW() ? '<div class="view-banner">👁 <b>โหมดผู้ชม (ดูอย่างเดียว)</b> — ดูข้อมูลได้ทั้งหมด แต่ไม่สามารถแก้ไข/บันทึก/ลบได้ · ออกจากระบบแล้ว login ด้วยแผนกปกติเพื่อแก้ไข</div>' : '';
+  app.innerHTML = h + viewBanner + (r === 'bi' ? bi() : r === 'wo' ? woForm() : r === 'pr' ? woPrint() : r === 'edit' ? edit(byK[E]) : byK[r] ? detail(byK[r]) : r === 'list' ? list() : r === 'reg' ? reg() : r === 'new' ? form() : dash());
   if (r === 'list') rows();
   if (r === 'reg') regRows();
   loadPhotos(); initPads(); updWoBtns();
+  applyViewMode();
+}
+
+function applyViewMode() {
+  if (!IS_VIEW()) return;
+  /* ซ่อน nav "บันทึก PM" */
+  document.querySelectorAll('nav a[data-go="new"]').forEach(a => a.style.display = 'none');
+  /* ซ่อนปุ่มแก้ไขในหน้า detail */
+  app.querySelectorAll('[data-go="edit"]').forEach(b => { b.style.display = 'none'; });
+  /* disable ปุ่ม/input ทั้งหมดที่แก้ข้อมูล */
+  app.querySelectorAll('button, a.btn').forEach(b => {
+    const t = (b.textContent || '').trim();
+    const isWrite = /บันทึก|แก้ไข|เพิ่ม|ลบ|ล้าง|ถ่าย|อัปโหลด|save|fill/i.test(t)
+      || b.id && /^save|^fill|^wsave|^esave|^enext|^mfAdd/.test(b.id)
+      || b.dataset.wo || b.dataset.wd || b.dataset.mt || b.dataset.mfDel || b.dataset.padx || b.dataset.wpx || b.dataset.sgf;
+    if (isWrite) { b.disabled = true; b.style.pointerEvents = 'none'; b.style.opacity = '.5'; b.title = 'โหมดผู้ชม (ดูอย่างเดียว)'; }
+  });
+  /* disable checkbox/input/select ที่แก้ข้อมูล */
+  app.querySelectorAll('input[type=checkbox], input, select').forEach(el => {
+    if (el.id === 'q' || el.id === 'fq' || el.id === 'rgSize') return;
+    if (el.closest('.tip') || el.closest('.tip-b')) return;
+    /* ปล่อยให้ input ค้นหา/กรอง/ปุ่ม search/pagination ใช้ได้ */
+    if (el.matches('[data-f]') && el.type !== 'checkbox') return; /* filter dropdown */
+    if (el.matches('[data-f="q"], [data-f="pm"], [data-f="gap"]')) return;
+    if (el.matches('[data-bi-tab], [data-bi-pick], [data-pg], [data-dm], [data-dy]')) return;
+    el.disabled = true;
+  });
+  /* ปล่อยให้ปุ่มดู (👁) และโหลด (⬇) ใช้ได้ — ไม่ disable */
+  app.querySelectorAll('a.btn').forEach(a => { if (/ดู|โหลด/.test(a.textContent || '')) { a.disabled = false; a.style.pointerEvents = 'auto'; a.style.opacity = ''; } });
+  /* ปิดการแก้ไข canvas (ลายเซ็น) */
+  app.querySelectorAll('canvas[data-pad]').forEach(c => { c.style.pointerEvents = 'none'; c.style.opacity = '.6'; });
+  /* ปิด checkbox data-plan */
+  app.querySelectorAll('input[data-plan]').forEach(el => { el.disabled = true; });
+  /* ปิด file inputs */
+  app.querySelectorAll('input[type=file]').forEach(el => { el.disabled = true; });
 }
 
 function zoom(src, alt) {
@@ -510,7 +579,7 @@ document.addEventListener('click', async ev => {
   const dm = ev.target.closest('[data-dm]'); if (dm) { DM = DM === +dm.dataset.dm ? 0 : +dm.dataset.dm; draw(); }
   const pr = ev.target.closest('[data-pre]'); if (pr) window._pre = pr.dataset.pre;
   const ee = ev.target.closest('[data-e]'); if (ee) E = ee.dataset.e;
-  const mb = ev.target.closest('[data-mt]'); if (mb) { const [a, b] = mb.dataset.mt.split('|'); mtDlg(a, b); }
+  const mb = ev.target.closest('[data-mt]'); if (mb) { if (IS_VIEW()) return; const [a, b] = mb.dataset.mt.split('|'); mtDlg(a, b); }
   if (ev.target.closest('#qflush')) flush();
   if (ev.target.closest('#esave')) esave();
   if (ev.target.closest('#enext')) enext();
@@ -552,6 +621,7 @@ document.addEventListener('click', async ev => {
   /* ---- เอกสารแนบ: เพิ่ม ---- */
   const mfAdd = ev.target.closest('#mfAdd');
   if (mfAdd) {
+    if (IS_VIEW()) { await dlg('โหมดผู้ชม', 'ไม่สามารถแก้ไขได้', { cancel: 0 }); return; }
     const name = $('#mfName').value.trim();
     const type = $('#mfType').value;
     const id = $('#mfId').value.trim();
@@ -564,6 +634,7 @@ document.addEventListener('click', async ev => {
   /* ---- เอกสารแนบ: ลบ ---- */
   const mfDel = ev.target.closest('[data-mf-del]');
   if (mfDel) {
+    if (IS_VIEW()) return;
     const i = +mfDel.dataset.mfDel;
     if (!MF_FILES) MF_FILES = parseFiles(byK[E].files).slice();
     MF_FILES.splice(i, 1);
@@ -593,6 +664,7 @@ document.addEventListener('change', async ev => {
   const t = ev.target;
   if (t.dataset.dy !== undefined) { DY = +t.value; DM = 0; draw(); return; }
   if (t.dataset.plan) {
+    if (IS_VIEW()) { t.checked = !t.checked; return; }
     const k = t.dataset.plan, on = t.checked;
     if (!await dlg('ยืนยันการแก้แผน PM', `${e(byK[k].n)}<br>${on ? 'เพิ่มเข้าแผน PM' : 'เอาออกจากแผน PM'}`)) { t.checked = !on; return; }
     try { await gs('setPlan', k, on); await dlg('บันทึกแล้ว', 'อัปเดตแผน PM เรียบร้อย', { cancel: 0 }); await load(); draw(); }
@@ -653,6 +725,7 @@ function pick() {
   o.innerHTML = `${e(m.n)} · ${f1(m.kw)} kW · ${f1(m.v)} V · ${f1(m.a)} A · ${f1(m.rpm)} rpm${r ? ` · ตรวจล่าสุด ${fd(r.d)}` : ''}`;
 }
 function fill() {
+  if (IS_VIEW()) return;
   const r = last[$('#fm').value]; if (!r) return;
   GR.forEach(([, ls, k]) => ls.forEach((_, i) => { const v = r[k][i]; $(`#f-${k}-${i}`).value = v ?? ''; }));
   $('#f-kw').value = r.kw ?? '';
@@ -660,6 +733,7 @@ function fill() {
   $('#fs').value = r.st || 'Running';
 }
 async function save() {
+  if (IS_VIEW()) { await dlg('โหมดผู้ชม', 'ไม่สามารถบันทึกได้', { cancel: 0 }); return; }
   const k = $('#fm').value, d = $('#fd').value;
   if (!byK[k] || !d) { await dlg('ข้อมูลไม่ครบ', 'เลือกมอเตอร์จากรายการและระบุวันที่ก่อนบันทึก', { cancel: 0 }); return; }
   const r = { k, d, st: $('#fs').value, kw: n($('#f-kw').value), ck: CK.map((_, i) => $('#c' + i).checked ? '1' : '0'), rm: $('#rm').value.trim() };
@@ -874,6 +948,7 @@ function ph(m) {
   }).join('')}</div>`;
 }
 async function photoConfirm(k, t, data, pos, gallery) {
+  if (IS_VIEW()) { await dlg('โหมดผู้ชม', 'ไม่สามารถบันทึกรูปได้', { cancel: 0 }); return; }
   const old = PH[k + '|' + t];
   const v2 = await dlg(t === 'motor' ? 'บันทึกรูปมอเตอร์' : 'บันทึกรูป Nameplate',
     `${e(byK[k].n)}<br><img src="${data}" style="width:100%;border-radius:10px;margin-top:8px">${t === 'motor' ? `<label>พิกัด (lat, lng)<input id="ll" ${pos ? 'readonly' : ''} value="${pos ? pos.join(', ') : ''}" placeholder="18.2921, 99.7515"></label><span class="mute">${pos ? 'ได้พิกัดจากเครื่อง ณ ตอนถ่ายแล้ว' : gallery ? 'รูปจากคลังภาพ จึงไม่ใช้ GPS อัตโนมัติ (ตำแหน่งเครื่องอาจไม่ตรงกับที่ถ่าย) กรอกพิกัดเองหรือเว้นว่าง' : 'ไม่ได้พิกัดอัตโนมัติ ให้วางพิกัดจาก Google Maps หรือเว้นว่าง'}</span>` : ''}${old ? '<br><b>จะแทนที่รูปเดิม</b>' : ''}`,
@@ -888,6 +963,7 @@ async function photoConfirm(k, t, data, pos, gallery) {
 }
 document.addEventListener('change', async ev => {
   const t = ev.target; if (!t.matches('[data-gal]')) return;
+  if (IS_VIEW()) { t.value = ''; return; }
   const f = t.files[0]; if (!f) return; const [k, ty] = t.dataset.gal.split('|');
   let data; try { data = await shrink(f); } catch (x) { await dlg('อ่านรูปไม่ได้', 'ลองเลือกรูปอื่น', { cancel: 0 }); return; }
   t.value = ''; await photoConfirm(k, ty, data, null, true);
@@ -901,6 +977,7 @@ function loadPhotos() {
   });
 }
 async function openCam(k, t) {
+  if (IS_VIEW()) { await dlg('โหมดผู้ชม', 'ไม่สามารถถ่ายรูปได้', { cancel: 0 }); return; }
   const posP = t === 'motor' ? gps() : Promise.resolve(null);
   let stream = null;
   try {
@@ -933,6 +1010,7 @@ function mt(m) {
   return `<h2>ประวัติซ่อมบำรุง</h2><div class="card w"><div class="row" style="margin:6px 0 10px"><button class="btn p" data-mt="${e(m.k)}|">เพิ่มรายการ</button></div><table><tr><th>วันที่</th><th>ประเภท</th><th>รายละเอียด</th><th>อะไหล่</th><th>หยุดเครื่อง ชม.</th><th></th></tr>${L.map(x => `<tr><td>${fd(x.d)}</td><td>${e(x.t)}</td><td style="white-space:normal">${e(x.x)}</td><td>${e(x.p)}</td><td>${f1(x.h)}</td><td><button class="btn" data-mt="${e(m.k)}|${e(x.id)}">แก้ไข</button></td></tr>`).join('') || '<tr><td colspan="6" class="mute">ยังไม่มีรายการ</td></tr>'}</table></div>`;
 }
 async function mtDlg(k, id) {
+  if (IS_VIEW()) { await dlg('โหมดผู้ชม', 'ไม่สามารถแก้ไขได้', { cancel: 0 }); return; }
   const o = MS.find(x => x.id === id) || { d: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), t: MT[0], x: '', p: '', h: '' };
   if (id && !navigator.onLine) { await dlg('ออฟไลน์', 'การแก้หรือลบรายการเดิมต้องมีสัญญาณอินเทอร์เน็ต', { cancel: 0 }); return; }
   const q = (d, s) => d.querySelector(s);
@@ -974,13 +1052,13 @@ function edit(m) {
   <div class="row"><button class="btn p" id="esave">บันทึกการแก้ไข</button><button class="btn" id="enext">ข้อมูลไม่ครบตัวถัดไป ›</button></div>`;
 }
 async function esave() {
+  if (IS_VIEW()) { await dlg('โหมดผู้ชม', 'ไม่สามารถแก้ไขข้อมูลได้', { cancel: 0 }); return; }
   const m = byK[E], ch = {}, ln = [], bad = [];
   document.querySelectorAll('[data-ef]').forEach(i => {
     const k = i.dataset.ef; let v = i.value.trim();
     if (NUM.includes(k)) { if (v !== '' && isNaN(+v)) { bad.push(LAB[k]); return; } v = v === '' ? '' : +v; }
     if (String(v) !== String(m[k] ?? '')) { ch[k] = v; ln.push(`${LAB[k]}: ${e(m[k] ?? '-')} → ${e(v === '' ? '-' : v)}`); }
   });
-  /* เอกสารแนบ */
   if (MF_FILES && JSON.stringify(MF_FILES) !== JSON.stringify(parseFiles(m.files))) {
     ch.files = JSON.stringify(MF_FILES);
     ln.push(`เอกสารแนบ: ${parseFiles(m.files).length} → ${MF_FILES.length} ไฟล์`);
@@ -993,6 +1071,7 @@ async function esave() {
   catch (x) { await dlg('บันทึกไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
 }
 function enext() {
+  if (IS_VIEW()) return;
   const i = ALL.findIndex(x => x.k === E), nx = ALL.slice(i + 1).find(x => comp(x) < 100) || ALL.find(x => comp(x) < 100);
   if (!nx) { dlg('ครบทุกตัวแล้ว', 'ไม่มีมอเตอร์ที่ข้อมูลไม่ครบ', { cancel: 0 }); return; }
   E = nx.k; MF_FILES = null; window.scrollTo(0, 0); draw();
@@ -1294,6 +1373,7 @@ async function pdfOf(w) {
 ['input', 'change'].forEach(t => document.addEventListener(t, () => updWoBtns()));
 const wrec = () => ({ id: W.id, k: W.k, ty: W.ty, st: W.st, d: JSON.parse(JSON.stringify(W.d)) });
 async function woSave() {
+  if (IS_VIEW()) { await dlg('โหมดผู้ชม', 'ไม่สามารถบันทึกใบงานได้', { cancel: 0 }); return; }
   collect();
   const np = W.pend.length;
   if (!await dlg('ยืนยันการบันทึกใบงาน', `${e(byK[W.k].n)}<br>ประเภท ${e(W.ty)} · ${W.st === 'closed' ? 'ปิดงาน' : 'เปิดงาน'}${np ? `<br>รูปใหม่ ${np} รูป` : ''}`)) return;
@@ -1336,11 +1416,14 @@ function woPrint() {
 }
 document.addEventListener('click', async ev => {
   if (ev.target.closest('[data-logout]')) {
-    if (await dlg('ออกจากระบบ', 'ต้องการออกจากระบบหรือไม่ (ข้อมูลที่ค้างส่งในเครื่องจะยังอยู่ และส่งต่อได้หลังเข้าสู่ระบบใหม่)')) { localStorage.removeItem('pm_token'); location.reload(); }
+    if (await dlg('ออกจากระบบ', 'ต้องการออกจากระบบหรือไม่ (ข้อมูลที่ค้างส่งในเครื่องจะยังอยู่ และส่งต่อได้หลังเข้าสู่ระบบใหม่)')) {
+      localStorage.removeItem('pm_token'); localStorage.removeItem('pm_role'); location.reload();
+    }
     return;
   }
   const wb = ev.target.closest('[data-wo]');
   if (wb) {
+    if (IS_VIEW()) { await dlg('โหมดผู้ชม', 'ไม่สามารถเปิด/แก้ไขใบงานได้', { cancel: 0 }); return; }
     const [k, id] = wb.dataset.wo.split('|');
     if (id) { W = JSON.parse(JSON.stringify(WOS.find(x => x.id === id))); W.saved = 1; W.pend = []; }
     else {
@@ -1357,21 +1440,23 @@ document.addEventListener('click', async ev => {
   const wd = ev.target.closest('[data-wd]');
   if (wd) { if (R === 'wo') collect(); pdfOf(R === 'wo' || R === 'pr' ? W : WOS.find(y => y.id === wd.dataset.wd)); return; }
   const px = ev.target.closest('[data-padx]');
-  if (px) { collect(); const d = { ...W.d }; delete d[px.dataset.padx]; W.d = d; draw(); return; }
+  if (px) { if (IS_VIEW()) return; collect(); const d = { ...W.d }; delete d[px.dataset.padx]; W.d = d; draw(); return; }
   const wx = ev.target.closest('[data-wpx]');
-  if (wx) { collect(); const n = +wx.dataset.wpx; W.pend = W.pend.filter(p => p.n !== n); const d = { ...W.d }; delete d['cap.' + n]; W.d = d; draw(); return; }
+  if (wx) { if (IS_VIEW()) return; collect(); const n = +wx.dataset.wpx; W.pend = W.pend.filter(p => p.n !== n); const d = { ...W.d }; delete d['cap.' + n]; W.d = d; draw(); return; }
   if (ev.target.closest('#wsave')) woSave();
   if (ev.target.closest('#doprint')) window.print();
 });
 const fitImg = (f, mw, mh) => new Promise((ok, no) => { const i = new Image(), u = URL.createObjectURL(f); i.onload = () => { const k = Math.min(mw / i.width, mh / i.height, 1), c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .8)); }; i.onerror = no; i.src = u; });
 document.addEventListener('change', async ev => {
   const t = ev.target; if (!t.matches('[data-sgf]')) return;
+  if (IS_VIEW()) { t.value = ''; return; }
   const f = t.files[0]; if (!f) return; let data;
   try { data = await fitImg(f, 360, 120); } catch (x) { await dlg('อ่านไฟล์ไม่ได้', 'เลือกไฟล์รูปลายเซ็น (JPG/PNG)', { cancel: 0 }); return; }
   const key = t.dataset.sgf; t.value = ''; collect(); W.d = { ...W.d, [key]: data }; draw();
 });
 document.addEventListener('change', async ev => {
   const t = ev.target; if (!t.matches('[data-wph]')) return;
+  if (IS_VIEW()) { t.value = ''; return; }
   const f = t.files[0]; if (!f) return;
   if ((+W.d.pc || 0) >= MAX_WO_PHOTOS) {
     await dlg('ใส่รูปครบแล้ว', `ใส่รูปได้สูงสุด ${MAX_WO_PHOTOS} รูปต่อใบงาน (เพื่อให้ PDF 2 หน้าพอดี)<br>ลบรูปเดิมก่อนถ้าจะเพิ่มใหม่`, { cancel: 0 });
