@@ -437,11 +437,11 @@ function doLogin(msg) {
       const v = await dlg('เข้าสู่ระบบ PM Motor 1E',
         `${msg ? `<div class="msg">${e(msg)}</div>` : ''}
          <div class="msg" style="margin-bottom:8px;border-left-color:var(--acc2)">
-           👁 <b>ผู้ชม (ดูอย่างเดียว):</b> แผนก <code>VIEW</code> · รหัส <code>1234</code> · ชื่ออะไรก็ได้ (≥2 ตัวอักษร)
+           👁 <b>ผู้ชม (ดูอย่างเดียว):</b> แผนก <code>VIEW</code> · รหัส <code>1234</code> · รหัสประจำตัว/ชื่อ
          </div>
          <label>แผนก (เช่น 2E0)<input id="ld" autocapitalize="characters" autocomplete="off" value="${e(localStorage.getItem('pm_dept') || '')}"></label>
          <label>รหัสผ่าน<input id="lc" type="password" inputmode="numeric" autocomplete="off"></label>
-         <label>ชื่อ–นามสกุล (ใช้บันทึกว่าใครแก้ไขข้อมูล)<input id="ln" value="${e(localStorage.getItem('pm_user') || '')}"></label>`,
+         <label>รหัสประจำตัว/ชื่อ<input id="ln" value="${e(localStorage.getItem('pm_user') || '')}"></label>`,
         { ok: 'เข้าสู่ระบบ', cancel: 0, get: d => ({ d: d.querySelector('#ld').value.trim(), c: d.querySelector('#lc').value.trim(), n: d.querySelector('#ln').value.trim() }) });
       if (!v.d || !v.c || v.n.length < 2) { msg = 'กรอกแผนก รหัสผ่าน และชื่อให้ครบ'; continue; }
       try {
