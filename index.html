@@ -310,7 +310,7 @@ a{color:var(--acc2)}
 }
 @media print{ .tip-b{display:none!important} }
 
-/* ===== ตัวเรียงลำดับ + Pagination (ทะเบียนมอเตอร์) ===== */
+/* ===== ตัวเรียงลำดับ + Pagination ===== */
 th.sortable{cursor:pointer;user-select:none;transition:background .14s ease;position:relative}
 th.sortable:hover{background:color-mix(in srgb,var(--acc) 18%,var(--acc-soft))}
 th.sortable .arr{display:inline-block;margin-left:4px;font-size:10px;color:var(--acc);font-weight:700}
@@ -347,6 +347,10 @@ th.sortable:not(.asc):not(.desc) .arr::after{content:''}
 .mf-add{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
 .mf-add>*{flex:1;min-width:160px}
 .mf-add .btn{flex:0 0 auto;min-width:auto}
+.mf-up{
+  display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+  margin-top:6px;
+}
 
 /* ===== Viewer mode banner ===== */
 .view-banner{
@@ -520,7 +524,6 @@ function draw() {
   if (!getApi()) { app.innerHTML = h + '<div class="msg">ไม่พบลิงก์ API ในไฟล์ index.html</div>'; return; }
   if (!loaded && !err) { app.innerHTML = h + '<p class="mute">กำลังโหลดข้อมูล…</p>'; return; }
   if (!ALL.length) { app.innerHTML = h + '<div class="card">ยังไม่มีข้อมูลมอเตอร์ในระบบ</div>'; return; }
-  /* viewer mode banner */
   const viewBanner = IS_VIEW() ? '<div class="view-banner">👁 <b>โหมดผู้ชม (ดูอย่างเดียว)</b> — ดูข้อมูลได้ทั้งหมด แต่ไม่สามารถแก้ไข/บันทึก/ลบได้ · ออกจากระบบแล้ว login ด้วยแผนกปกติเพื่อแก้ไข</div>' : '';
   app.innerHTML = h + viewBanner + (r === 'bi' ? bi() : r === 'wo' ? woForm() : r === 'pr' ? woPrint() : r === 'edit' ? edit(byK[E]) : byK[r] ? detail(byK[r]) : r === 'list' ? list() : r === 'reg' ? reg() : r === 'new' ? form() : dash());
   if (r === 'list') rows();
@@ -531,35 +534,26 @@ function draw() {
 
 function applyViewMode() {
   if (!IS_VIEW()) return;
-  /* ซ่อน nav "บันทึก PM" */
   document.querySelectorAll('nav a[data-go="new"]').forEach(a => a.style.display = 'none');
-  /* ซ่อนปุ่มแก้ไขในหน้า detail */
   app.querySelectorAll('[data-go="edit"]').forEach(b => { b.style.display = 'none'; });
-  /* disable ปุ่ม/input ทั้งหมดที่แก้ข้อมูล */
   app.querySelectorAll('button, a.btn').forEach(b => {
     const t = (b.textContent || '').trim();
     const isWrite = /บันทึก|แก้ไข|เพิ่ม|ลบ|ล้าง|ถ่าย|อัปโหลด|save|fill/i.test(t)
-      || b.id && /^save|^fill|^wsave|^esave|^enext|^mfAdd/.test(b.id)
+      || b.id && /^save|^fill|^wsave|^esave|^enext|^mfAdd|^mfUp/.test(b.id)
       || b.dataset.wo || b.dataset.wd || b.dataset.mt || b.dataset.mfDel || b.dataset.padx || b.dataset.wpx || b.dataset.sgf;
     if (isWrite) { b.disabled = true; b.style.pointerEvents = 'none'; b.style.opacity = '.5'; b.title = 'โหมดผู้ชม (ดูอย่างเดียว)'; }
   });
-  /* disable checkbox/input/select ที่แก้ข้อมูล */
   app.querySelectorAll('input[type=checkbox], input, select').forEach(el => {
     if (el.id === 'q' || el.id === 'fq' || el.id === 'rgSize') return;
     if (el.closest('.tip') || el.closest('.tip-b')) return;
-    /* ปล่อยให้ input ค้นหา/กรอง/ปุ่ม search/pagination ใช้ได้ */
-    if (el.matches('[data-f]') && el.type !== 'checkbox') return; /* filter dropdown */
+    if (el.matches('[data-f]') && el.type !== 'checkbox') return;
     if (el.matches('[data-f="q"], [data-f="pm"], [data-f="gap"]')) return;
     if (el.matches('[data-bi-tab], [data-bi-pick], [data-pg], [data-dm], [data-dy]')) return;
     el.disabled = true;
   });
-  /* ปล่อยให้ปุ่มดู (👁) และโหลด (⬇) ใช้ได้ — ไม่ disable */
   app.querySelectorAll('a.btn').forEach(a => { if (/ดู|โหลด/.test(a.textContent || '')) { a.disabled = false; a.style.pointerEvents = 'auto'; a.style.opacity = ''; } });
-  /* ปิดการแก้ไข canvas (ลายเซ็น) */
   app.querySelectorAll('canvas[data-pad]').forEach(c => { c.style.pointerEvents = 'none'; c.style.opacity = '.6'; });
-  /* ปิด checkbox data-plan */
   app.querySelectorAll('input[data-plan]').forEach(el => { el.disabled = true; });
-  /* ปิด file inputs */
   app.querySelectorAll('input[type=file]').forEach(el => { el.disabled = true; });
 }
 
@@ -588,7 +582,6 @@ document.addEventListener('click', async ev => {
   if (ev.target.closest('#save')) save();
   if (ev.target.closest('#fill')) fill();
 
-  /* ---- sort หัวตาราง ---- */
   const sh = ev.target.closest('[data-sort]');
   if (sh) {
     const k = sh.dataset.sort;
@@ -606,7 +599,6 @@ document.addEventListener('click', async ev => {
     });
     return;
   }
-  /* ---- pagination ---- */
   const pg = ev.target.closest('[data-pg]');
   if (pg) {
     const v = pg.dataset.pg;
@@ -618,20 +610,7 @@ document.addEventListener('click', async ev => {
     regRows();
     return;
   }
-  /* ---- เอกสารแนบ: เพิ่ม ---- */
-  const mfAdd = ev.target.closest('#mfAdd');
-  if (mfAdd) {
-    if (IS_VIEW()) { await dlg('โหมดผู้ชม', 'ไม่สามารถแก้ไขได้', { cancel: 0 }); return; }
-    const name = $('#mfName').value.trim();
-    const type = $('#mfType').value;
-    const id = $('#mfId').value.trim();
-    if (!name || !id) { await dlg('ข้อมูลไม่ครบ', 'กรอกชื่อไฟล์และ FileId', { cancel: 0 }); return; }
-    if (!MF_FILES) MF_FILES = parseFiles(byK[E].files).slice();
-    MF_FILES.push({ id, name, type });
-    draw();
-    return;
-  }
-  /* ---- เอกสารแนบ: ลบ ---- */
+  /* เอกสารแนบ: ลบ */
   const mfDel = ev.target.closest('[data-mf-del]');
   if (mfDel) {
     if (IS_VIEW()) return;
@@ -784,6 +763,38 @@ function fileIcon(t) {
   if (k.includes('wir') || k.includes('conn')) return '🔌';
   return '📄';
 }
+/* อ่านไฟล์เป็น base64 */
+function readAsDataURL(f) {
+  return new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result);
+    r.onerror = () => no(new Error('อ่านไฟล์ไม่ได้'));
+    r.readAsDataURL(f);
+  });
+}
+/* ย่อรูปภาพ (ถ้าเป็น image) — ไฟล์อื่นเก็บ base64 ตรงๆ */
+async function fileToBase64(f) {
+  const maxSize = 10 * 1024 * 1024; /* 10 MB */
+  if (f.size > maxSize) throw new Error(`ไฟล์ใหญ่เกิน 10 MB (${(f.size/1024/1024).toFixed(1)} MB)`);
+  if (f.type.startsWith('image/')) {
+    try {
+      return await new Promise((ok, no) => {
+        const i = new Image(), u = URL.createObjectURL(f);
+        i.onload = () => {
+          const k = Math.min(1, 1600 / Math.max(i.width, i.height));
+          const c = document.createElement('canvas');
+          c.width = Math.round(i.width * k); c.height = Math.round(i.height * k);
+          c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(u);
+          ok(c.toDataURL('image/jpeg', 0.8));
+        };
+        i.onerror = () => { URL.revokeObjectURL(u); no(new Error('decode image failed')); };
+        i.src = u;
+      });
+    } catch (e) { return await readAsDataURL(f); }
+  }
+  return await readAsDataURL(f);
+}
 
 function np(m) {
   const files = parseFiles(m.files);
@@ -797,7 +808,7 @@ function detail(m) {
   return base + ph(m) + woList(m) + mt(m);
 }
 
-/* ====== ทะเบียนมอเตอร์ (มี sort + pagination) ====== */
+/* ====== ทะเบียนมอเตอร์ ====== */
 function reg() {
   const sel = (f, k, t) => `<select data-f="${f}"><option value="">${t}</option>${opt(k).map(x => `<option ${F[f] === x ? 'selected' : ''}>${e(x)}</option>`).join('')}</select>`;
   const th = (k, l, cls='') => `<th class="sortable ${cls}" data-sort="${k}">${l}<span class="arr"></span></th>`;
@@ -936,7 +947,7 @@ window.addEventListener('online', () => { qbar(); flush(); });
 window.addEventListener('offline', qbar);
 setInterval(flush, 30000);
 
-// ---- รูปถ่าย (กล้องสด getUserMedia สำหรับ GitHub Pages) ----
+// ---- รูปถ่าย ----
 const gps = () => new Promise(ok => {
   if (!navigator.geolocation) return ok(null);
   navigator.geolocation.getCurrentPosition(p => ok([+p.coords.latitude.toFixed(6), +p.coords.longitude.toFixed(6)]), () => ok(null), { timeout: 8000, enableHighAccuracy: true });
@@ -1040,14 +1051,13 @@ function edit(m) {
   <div class="card"><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${EF.map(([k, l]) => `<label>${l}<input data-ef="${k}" inputmode="${NUM.includes(k) ? 'decimal' : 'text'}" value="${e(m[k] ?? '')}"></label>`).join('')}</div></div>
   <div class="card"><h3>เกณฑ์เตือนของมอเตอร์ตัวนี้</h3><p class="mute">เว้นว่าง = ใช้ค่ามาตรฐาน</p><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">${TF.map(([k, l, d]) => `<label>${l}<input type="number" step="any" data-ef="${k}" value="${e(m[k] ?? '')}" placeholder="${d}"></label>`).join('')}</div></div>
   <div class="card"><h3>📎 เอกสารแนบ (Drawing / Manual / Wiring)</h3>
-    <p class="mute">ใส่ FileId ของ Google Drive — กด "👁 ดู" เพื่อเปิดดู / "⬇ โหลด" เพื่อดาวน์โหลด</p>
+    <p class="mute">เลือกไฟล์จากเครื่อง → ระบบจะอัปโหลดขึ้น Google Drive (โฟลเดอร์เอกสารแนบ) โดยอัตโนมัติ · รองรับ PDF / รูป / Word / Excel (≤ 10MB)</p>
     <div class="mf-list" id="mfList">${files.map((f, i) => `<div class="mf-item"><span class="mf-ico">${fileIcon(f.type)}</span><div class="mf-meta"><div class="mf-name">${e(f.name)}</div><div class="mf-type">${e(f.type || 'doc')}</div></div><a class="btn" href="${viewUrl(f.id)}" target="_blank" rel="noopener">👁 ดู</a><a class="btn" href="${dlUrl(f.id)}" target="_blank" rel="noopener" download>⬇ โหลด</a><button class="btn" type="button" data-mf-del="${i}">ลบ</button></div>`).join('') || '<p class="mute">ยังไม่มีไฟล์</p>'}</div>
-    <div class="mf-add">
-      <label>ชื่อไฟล์<input id="mfName" placeholder="Drawing 14BAA20AN001.pdf"></label>
-      <label>ประเภท<select id="mfType"><option value="dwg">Drawing</option><option value="man">Manual / Datasheet</option><option value="wir">Wiring Diagram</option><option value="doc">อื่นๆ</option></select></label>
-      <label>FileId (Drive)<input id="mfId" placeholder="1AbC..."></label>
-      <button class="btn p" type="button" id="mfAdd">เพิ่ม</button>
+    <div class="mf-up">
+      <label>ประเภทเอกสาร<select id="mfType"><option value="dwg">Drawing</option><option value="man">Manual / Datasheet</option><option value="wir">Wiring Diagram</option><option value="doc">อื่นๆ</option></select></label>
+      <label class="btn p" id="mfUpBtn" style="min-height:42px;cursor:pointer">📤 เลือกไฟล์ & อัปโหลด<input type="file" id="mfUp" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.txt,.zip" hidden></label>
     </div>
+    <p class="mute" id="mfStatus" style="margin:6px 0 0"></p>
   </div>
   <div class="row"><button class="btn p" id="esave">บันทึกการแก้ไข</button><button class="btn" id="enext">ข้อมูลไม่ครบตัวถัดไป ›</button></div>`;
 }
@@ -1076,6 +1086,30 @@ function enext() {
   if (!nx) { dlg('ครบทุกตัวแล้ว', 'ไม่มีมอเตอร์ที่ข้อมูลไม่ครบ', { cancel: 0 }); return; }
   E = nx.k; MF_FILES = null; window.scrollTo(0, 0); draw();
 }
+
+/* รับไฟล์จาก input → อัปโหลดขึ้น Drive → push เข้า MF_FILES */
+document.addEventListener('change', async ev => {
+  const t = ev.target;
+  if (t.id !== 'mfUp') return;
+  if (IS_VIEW()) { t.value = ''; await dlg('โหมดผู้ชม', 'ไม่สามารถอัปโหลดได้', { cancel: 0 }); return; }
+  const f = t.files[0]; if (!f) return;
+  const status = $('#mfStatus');
+  const type = $('#mfType') ? $('#mfType').value : 'doc';
+  try {
+    if (status) status.textContent = '⏳ กำลังอัปโหลด…';
+    const b64 = await fileToBase64(f);
+    const res = await api('saveDrawingFile', [{ k: E || '', name: f.name, type, data: b64, mime: f.type || 'application/octet-stream' }]);
+    if (!MF_FILES) MF_FILES = parseFiles(byK[E].files).slice();
+    MF_FILES.push({ id: res.id, name: res.name || f.name, type });
+    t.value = '';
+    if (status) status.textContent = '✅ อัปโหลดสำเร็จ — อย่าลืมกด "บันทึกการแก้ไข" เพื่อบันทึกลงทะเบียน';
+    draw();
+  } catch (x) {
+    if (status) status.textContent = '❌ ' + (x.message || x);
+    await dlg('อัปโหลดไม่สำเร็จ', e(x.message || x), { cancel: 0 });
+    t.value = '';
+  }
+});
 
 let DY = new Date().getFullYear(), DM = 0;
 const MN = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
