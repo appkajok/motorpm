@@ -383,6 +383,27 @@ th.sortable:not(.asc):not(.desc) .arr::after{content:''}
   .row>*{min-width:100%}.row .btn{width:100%}.g{grid-template-columns:repeat(2,1fr)}
   .bi-tabs button{padding:8px 12px;font-size:12.5px}
 }
+/* ===== รูปคู่มือ Vibration ===== */
+.vib-guide{
+  margin: 4px 0 12px;
+  text-align: center;
+}
+.vib-guide img{
+  max-width: 100%;
+  max-height: 320px;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+  cursor: zoom-in;
+  box-shadow: var(--shadow);
+  transition: transform .14s ease;
+}
+.vib-guide img:hover{ transform: scale(1.01); }
+@media(max-width:640px){
+  .vib-guide img{ max-height: 240px; }
+}
+@media print{ .vib-guide{ display: none !important; } }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -692,7 +713,22 @@ function detail0(m) {
 
 function form() {
   const pre = window._pre || ''; window._pre = '';
-  const fld = ([t, ls, k]) => `<div class="card"><h3>${t}</h3><div class="g">${ls.map((l, i) => `<label>${l}<input type="number" step="any" inputmode="decimal" id="f-${k}-${i}"></label>`).join('')}</div></div>`;
+  const VIB_GUIDE = 'https://drive.google.com/thumbnail?id=191DVnkyGxfni9odwWRuMM7O1YuIF3m4X&sz=w1000';
+const fld = ([t, ls, k]) => {
+  const isVib = k === 'v';
+  return `<div class="card">
+    <h3>${t}</h3>
+    ${isVib ? `<div class="vib-guide">
+      <img src="${VIB_GUIDE}" alt="คู่มือวัดความสั่นสะเทือน (DE/NDE × V/H/A )" loading="lazy"
+           onclick="window.open('${VIB_GUIDE}','_blank')"
+           title="กดเพื่อเปิดรูปเต็ม">
+      <div class="mute" style="margin-top:6px;font-size:12.5px">
+        📐 <b>จุดวัด:</b> DE V · DE H · DE A · NDE V · NDE H · NDE A 
+      </div>
+    </div>` : ''}
+    <div class="g">${ls.map((l, i) => `<label>${l}<input type="number" step="any" inputmode="decimal" id="f-${k}-${i}"></label>`).join('')}</div>
+  </div>`;
+};
   setTimeout(() => { if (pre) { $('#fm').value = pre; pick(); } }, 0);
   return `<h2 style="margin-top:0">บันทึก PM</h2><div class="card"><div class="row"><label>มอเตอร์ (KKS หรือชื่อ)<input id="fm" list="ml" autocomplete="off"></label><label>วันที่ตรวจ<input type="date" id="fd" value="${new Date().toISOString().slice(0, 10)}"></label><label>สถานะมอเตอร์<select id="fs"><option>Running</option><option>Stop</option><option>Overhaul</option></select></label></div><datalist id="ml">${ALL.map(m => `<option value="${e(m.k)}">${e(m.n)}</option>`).join('')}</datalist><div id="np" class="mute">เลือกมอเตอร์เพื่อดู nameplate</div></div>${GR.map(fld).join('')}<div class="card"><h3>กำลังไฟ</h3><label>kW ที่วัดได้<input type="number" step="any" id="f-kw"></label></div><div class="card"><h3>เช็กลิสต์ (ติ๊ก = ปกติ)</h3><div class="g">${CK.map((c, i) => `<label class="ck"><input type="checkbox" id="c${i}" checked>${c}</label>`).join('')}</div></div><div class="card"><label>หมายเหตุ<textarea id="rm" rows="2"></textarea></label></div><div class="row"><button class="btn" id="fill">เติมจากครั้งล่าสุด</button><button class="btn p" id="save">บันทึก</button></div><div id="out"></div>`;
 }
