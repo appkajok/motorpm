@@ -406,6 +406,8 @@ th.sortable:not(.asc):not(.desc) .arr::after{content:''}
   .vib-guide img{ max-height: 240px; }
 }
 @media print{ .vib-guide{ display: none !important; } }
+/* ===== เอกสารแนบ CM/Overhaul ===== */
+.cm-list{display:flex;flex-direction:column;gap:6px;margin:6px 0 8px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -794,6 +796,20 @@ function parseFiles(v) {
 }
 function viewUrl(id) { return `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`; }
 function dlUrl(id) { return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`; }
+/* ---- เอกสารแนบ CM/Overhaul ---- */
+function cmParseFiles(v) {
+  if (!v) return [];
+  if (Array.isArray(v)) return v;
+  try { const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch(e) { return []; }
+}
+function cmFileIcon(name) {
+  const k = String(name || '').toLowerCase();
+  if (k.endsWith('.pdf')) return '📄';
+  if (/\.(png|jpe?g|gif|webp)$/.test(k)) return '🖼️';
+  if (/\.(doc|docx)$/.test(k)) return '📝';
+  if (/\.(xls|xlsx)$/.test(k)) return '📊';
+  return '📎';
+}
 function fileIcon(t) {
   const k = String(t || '').toLowerCase();
   if (k.includes('dwg') || k.includes('draw')) return '📐';
@@ -1056,26 +1072,130 @@ async function openCam(k, t) {
 const MT = ['CM ซ่อมแก้ไข','เปลี่ยนอะไหล่','เติมจาระบี','Overhaul','Rewind','อื่นๆ'];
 function mt(m) {
   const L = MS.filter(x => x.k === m.k).sort((a, b) => a.d < b.d ? 1 : -1);
-  return `<h2>ประวัติซ่อมบำรุง</h2><div class="card w"><div class="row" style="margin:6px 0 10px"><button class="btn p" data-mt="${e(m.k)}|">เพิ่มรายการ</button></div><table><tr><th>วันที่</th><th>ประเภท</th><th>รายละเอียด</th><th>อะไหล่</th><th>หยุดเครื่อง ชม.</th><th></th></tr>${L.map(x => `<tr><td>${fd(x.d)}</td><td>${e(x.t)}</td><td style="white-space:normal">${e(x.x)}</td><td>${e(x.p)}</td><td>${f1(x.h)}</td><td><button class="btn" data-mt="${e(m.k)}|${e(x.id)}">แก้ไข</button></td></tr>`).join('') || '<tr><td colspan="6" class="mute">ยังไม่มีรายการ</td></tr>'}</table></div>`;
+  return `<h2>ประวัติซ่อมบำรุง (CM/Overhaul)</h2><div class="card w"><div class="row" style="margin:6px 0 10px"><button class="btn p" data-mt="${e(m.k)}|">➕ เพิ่มรายการซ่อม / แนบไฟล์ใบงาน</button></div>
+  <table><tr><th>วันที่</th><th>ประเภท</th><th>รายละเอียด</th><th>อะไหล่</th><th>หยุดเครื่อง ชม.</th><th>📎 ไฟล์</th><th></th></tr>
+  ${L.map(x => {
+    const fs = cmParseFiles(x.files);
+    return `<tr>
+      <td>${fd(x.d)}</td>
+      <td>${e(x.t)}</td>
+      <td style="white-space:normal">${e(x.x)}</td>
+      <td>${e(x.p)}</td>
+      <td>${f1(x.h)}</td>
+      <td>${fs.length ? fs.map(f => `<a class="btn" href="${viewUrl(f.id)}" target="_blank" rel="noopener" title="${e(f.name)}" style="min-height:30px;padding:2px 8px;font-size:11.5px">${cmFileIcon(f.name)} ${e(f.name.length > 14 ? f.name.slice(0,14) + '…' : f.name)}</a>`).join(' ') : '<span class="mute">-</span>'}</td>
+      <td><button class="btn" data-mt="${e(m.k)}|${e(x.id)}">แก้ไข</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" class="mute">ยังไม่มีรายการ</td></tr>'}</table></div>`;
 }
+let CM_TMP_FILES = null;   // temp array ระหว่างแก้ไข
+
 async function mtDlg(k, id) {
   if (IS_VIEW()) { await dlg('โหมดผู้ชม', 'ไม่สามารถแก้ไขได้', { cancel: 0 }); return; }
-  const o = MS.find(x => x.id === id) || { d: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), t: MT[0], x: '', p: '', h: '' };
+  const o = MS.find(x => x.id === id) || { d: new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), t: MT[0], x: '', p: '', h: '', files: [] };
   if (id && !navigator.onLine) { await dlg('ออฟไลน์', 'การแก้หรือลบรายการเดิมต้องมีสัญญาณอินเทอร์เน็ต', { cancel: 0 }); return; }
+
+  CM_TMP_FILES = cmParseFiles(o.files).map(f => ({ ...f }));
+
   const q = (d, s) => d.querySelector(s);
-  const v = await dlg(id ? 'แก้ไขรายการซ่อม' : 'เพิ่มรายการซ่อม', `<label>วันที่<input type="date" id="md" value="${e(o.d)}"></label><label>ประเภท<select id="mtp">${MT.map(t => `<option ${t === o.t ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>รายละเอียด (อาการ / งานที่ทำ)<textarea id="mx" rows="3">${e(o.x)}</textarea></label><label>อะไหล่ที่ใช้<input id="mp" value="${e(o.p)}"></label><label>หยุดเครื่อง (ชั่วโมง)<input id="mh" type="number" step="any" value="${e(o.h ?? '')}"></label>${id ? '<label class="ck" style="margin-top:10px"><input type="checkbox" id="mdel">ลบรายการนี้</label>' : ''}`, { ok: 'ถัดไป', get: d => ({ d: q(d, '#md').value, t: q(d, '#mtp').value, x: q(d, '#mx').value.trim(), p: q(d, '#mp').value.trim(), h: n(q(d, '#mh').value), del: !!(q(d, '#mdel') || {}).checked }) });
-  if (!v) return;
-  if (!v.d || !v.x) { await dlg('ข้อมูลไม่ครบ', 'ระบุวันที่และรายละเอียดงาน', { cancel: 0 }); return; }
-  try {
-    if (v.del) { if (!await dlg('ยืนยันการลบ', `ลบรายการ ${e(o.t)} วันที่ ${fd(o.d)} ?<br><b>ลบแล้วกู้คืนไม่ได้</b>`)) return; await gs('deleteMaint', id); }
-    else {
-      if (!await dlg(id ? 'ยืนยันการแก้ไข' : 'ยืนยันการบันทึก', `${e(byK[k].n)}<br>${fd(v.d)} · ${e(v.t)}<br>${e(v.x)}`)) return;
-      const rec = { id: id || '', k, d: v.d, t: v.t, x: v.x, p: v.p, h: v.h };
-      const st = await send('saveMaint', [rec]);
-      if (st === 'queued') { MS = MS.filter(x => x.id !== id); MS.push({ ...rec, id: id || 'tmp' + Date.now() }); await dlg('บันทึกแล้ว', 'เก็บไว้ในเครื่อง รอส่งเมื่อมีสัญญาณ', { cancel: 0 }); draw(); return; }
+  const filesHtml = () => {
+    const fs = CM_TMP_FILES || [];
+    return fs.length
+      ? fs.map((f, i) => `<div class="mf-item"><span class="mf-ico">${cmFileIcon(f.name)}</span><div class="mf-meta"><div class="mf-name">${e(f.name)}</div><div class="mf-type">${e(f.type || 'cm')}</div></div><a class="btn" href="${viewUrl(f.id)}" target="_blank" rel="noopener">👁 ดู</a><a class="btn" href="${dlUrl(f.id)}" target="_blank" rel="noopener" download>⬇ โหลด</a><button class="btn" type="button" data-cm-del="${i}">ลบ</button></div>`).join('')
+      : '<p class="mute">ยังไม่มีไฟล์แนบ</p>';
+  };
+
+  const dlgEl = document.createElement('div'); dlgEl.className = 'ov';
+  dlgEl.innerHTML = `<div class="dl" role="dialog" style="max-width:600px">
+    <h3>${id ? 'แก้ไขรายการซ่อม' : 'เพิ่มรายการซ่อม / แนบไฟล์ใบงาน'}</h3>
+    <div>
+      <label>วันที่<input type="date" id="md" value="${e(o.d)}"></label>
+      <label>ประเภท<select id="mtp">${MT.map(t => `<option ${t === o.t ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>รายละเอียด (อาการ / งานที่ทำ)<textarea id="mx" rows="3">${e(o.x)}</textarea></label>
+      <label>อะไหล่ที่ใช้<input id="mp" value="${e(o.p)}"></label>
+      <label>หยุดเครื่อง (ชั่วโมง)<input id="mh" type="number" step="any" value="${e(o.h ?? '')}"></label>
+      <label class="ck" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px;cursor:default">
+        📎 <b>แนบไฟล์ใบงาน (PDF / รูป / Word / Excel ≤ 10MB)</b>
+      </label>
+      <div class="mf-list" id="cmList">${filesHtml()}</div>
+      <div class="mf-up">
+        <label class="btn p" style="min-height:42px;cursor:pointer">📤 เลือกไฟล์ & อัปโหลด<input type="file" id="cmUp" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.txt,.zip" hidden></label>
+        <span class="mute" id="cmStatus" style="margin-left:8px"></span>
+      </div>
+      <p class="mute" style="margin:6px 0 0">ไฟล์จะถูกอัปโหลดเข้า Google Drive (โฟลเดอร์เอกสาร CM/Overhaul) — กด "บันทึก" เพื่อบันทึกข้อมูล</p>
+      ${id ? '<label class="ck" style="margin-top:10px"><input type="checkbox" id="mdel">ลบรายการซ่อมนี้</label>' : ''}
+    </div>
+    <div class="row" style="margin:14px 0 0">
+      <button class="btn" data-cm-cancel>ยกเลิก</button>
+      <button class="btn p" data-cm-save>${id ? 'บันทึกการแก้ไข' : 'บันทึก'}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(dlgEl);
+
+  /* handler: อัปโหลดไฟล์ */
+  const up = dlgEl.querySelector('#cmUp');
+  const status = dlgEl.querySelector('#cmStatus');
+  up.addEventListener('change', async () => {
+    const f = up.files[0]; if (!f) return;
+    try {
+      status.textContent = '⏳ กำลังอัปโหลด…';
+      const b64 = await fileToBase64(f);
+      const res = await api('uploadDrawing', [{ k, name: f.name, type: 'cm', data: b64, mime: f.type || 'application/octet-stream', sub: 'cm' }]);
+      CM_TMP_FILES = CM_TMP_FILES || [];
+      CM_TMP_FILES.push({ id: res.id, name: res.name || f.name, type: 'cm' });
+      up.value = '';
+      status.textContent = '✅ อัปโหลดสำเร็จ';
+      dlgEl.querySelector('#cmList').innerHTML = filesHtml();
+    } catch (x) {
+      status.textContent = '❌ ' + (x.message || x);
+      await dlg('อัปโหลดไม่สำเร็จ', e(x.message || x), { cancel: 0 });
+      up.value = '';
     }
-    await dlg('บันทึกแล้ว', 'ดำเนินการเรียบร้อย', { cancel: 0 }); await load(); draw();
-  } catch (x) { await dlg('ไม่สำเร็จ', e(x.message || x), { cancel: 0 }); }
+  });
+
+  /* handler: ลบไฟล์ */
+  dlgEl.addEventListener('click', ev => {
+    const del = ev.target.closest('[data-cm-del]');
+    if (del) {
+      CM_TMP_FILES.splice(+del.dataset.cmDel, 1);
+      dlgEl.querySelector('#cmList').innerHTML = filesHtml();
+    }
+  });
+
+  /* handler: บันทึก / ยกเลิก */
+  dlgEl.addEventListener('click', async ev => {
+    if (ev.target.closest('[data-cm-cancel]')) { dlgEl.remove(); return; }
+    if (!ev.target.closest('[data-cm-save]')) return;
+    const d = dlgEl.querySelector('#md').value;
+    const t = dlgEl.querySelector('#mtp').value;
+    const x = dlgEl.querySelector('#mx').value.trim();
+    const p = dlgEl.querySelector('#mp').value.trim();
+    const h = n(dlgEl.querySelector('#mh').value);
+    const del = !!(dlgEl.querySelector('#mdel') || {}).checked;
+    if (!d || !x) { await dlg('ข้อมูลไม่ครบ', 'ระบุวันที่และรายละเอียดงาน', { cancel: 0 }); return; }
+
+    if (del) {
+      if (!await dlg('ยืนยันการลบ', `ลบรายการ ${e(o.t)} วันที่ ${fd(o.d)} ?<br><b>ลบแล้วกู้คืนไม่ได้</b>`)) return;
+      try { await gs('deleteMaint', id); } catch (e2) { await dlg('ลบไม่สำเร็จ', e(e2.message || e2), { cancel: 0 }); return; }
+      dlgEl.remove(); await dlg('ลบแล้ว', 'ลบรายการเรียบร้อย', { cancel: 0 }); await load(); draw(); return;
+    }
+
+    if (!await dlg(id ? 'ยืนยันการแก้ไข' : 'ยืนยันการบันทึก', `${e(byK[k].n)}<br>${fd(d)} · ${e(t)}<br>${e(x)}${CM_TMP_FILES.length ? `<br>📎 ${CM_TMP_FILES.length} ไฟล์` : ''}`)) return;
+
+    const rec = { id: id || '', k, d, t, x, p, h, files: CM_TMP_FILES || [] };
+    try {
+      const st = await send('saveMaint', [rec]);
+      if (st === 'queued') {
+        MS = MS.filter(y => y.id !== id);
+        MS.push({ ...rec, id: id || 'tmp' + Date.now() });
+        dlgEl.remove();
+        await dlg('บันทึกแล้ว', 'เก็บไว้ในเครื่อง รอส่งเมื่อมีสัญญาณ', { cancel: 0 });
+        draw(); return;
+      }
+      dlgEl.remove();
+      await dlg('บันทึกแล้ว', 'ดำเนินการเรียบร้อย', { cancel: 0 });
+      await load(); draw();
+    } catch (x2) { await dlg('ไม่สำเร็จ', e(x2.message || x2), { cancel: 0 }); }
+  });
 }
 
 // ---- แก้ไขข้อมูลมอเตอร์ + เกณฑ์เตือนรายตัว ----
